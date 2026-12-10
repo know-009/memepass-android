@@ -29,6 +29,45 @@
   }
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
   function repeat(s, n) { var out = ''; for (var i = 0; i < n; i++) out += s; return out; }
+
+  /* ---------------------------------------------------------
+     사진 주소 고르기 (index.html 의 itemSrc 와 같은 규칙)
+     - 라이브 데이터에 원격 주소가 있으면 그것을 쓴다:
+       item.imgUrl  또는  http(s):// 로 시작하는 item.img
+     - 없으면 앱에 들어 있는 로컬 썸네일(img_01~10.jpg)을 쓴다.
+     - 원격 사진을 못 불러오면(onerror) 로컬 썸네일로 되돌린다.
+     --------------------------------------------------------- */
+  var LOCAL_THUMBS = 10;
+  function isRemoteSrc(u) { return /^https?:\/\//i.test(String(u == null ? '' : u)); }
+  function localThumb(i) {
+    var n = (((Number(i) || 0) % LOCAL_THUMBS) + LOCAL_THUMBS) % LOCAL_THUMBS + 1;
+    return 'img_' + pad2(n) + '.jpg';
+  }
+  function itemSrc(item, i) {
+    if (!item) return localThumb(i);
+    if (isRemoteSrc(item.imgUrl)) return String(item.imgUrl);
+    if (isRemoteSrc(item.img)) return String(item.img);
+    if (item.img) return String(item.img);
+    return localThumb(i);
+  }
+  function itemFallback(item, i) {
+    if (item && item.img && !isRemoteSrc(item.img)) return String(item.img);
+    return localThumb(i);
+  }
+  /* 원격 사진 로드 실패 → 그 자리의 로컬 썸네일로 (폴백도 실패하면 그대로 둔다) */
+  function wireImgFallback(root) {
+    var imgs = root.querySelectorAll('img.meme-thumb');
+    for (var i = 0; i < imgs.length; i++) {
+      (function (img) {
+        if (img.getAttribute('data-fb-wired') === '1') return;
+        img.setAttribute('data-fb-wired', '1');
+        img.addEventListener('error', function () {
+          var fb = img.getAttribute('data-fb');
+          if (fb && img.getAttribute('src') !== fb) img.src = fb;
+        });
+      })(imgs[i]);
+    }
+  }
   function q(name) {
     /* 파이썬 urllib.parse.quote(safe='') 과 같은 규칙: ! ' ( ) * 도 %XX 로 */
     return encodeURIComponent(String(name)).replace(/[!'()*]/g, function (c) {
@@ -63,7 +102,8 @@
       var s = '<div class="meme-card' + (i === 0 ? ' current' : '') + '" data-idx="' + i + '">';
       s += '<button class="meme-row" type="button" data-idx="' + i + '" title="' + esc(it.title) + '">';
       s += '<span class="meme-rank">' + pad2(i + 1) + '</span>';
-      s += '<img class="meme-thumb" src="' + esc(it.img) + '" alt="" loading="lazy">';
+      s += '<img class="meme-thumb" src="' + esc(itemSrc(it, i)) + '" data-fb="' + esc(itemFallback(it, i)) +
+        '" alt="" loading="lazy">';
       s += '<span class="meme-body"><span class="meme-name">' + esc(it.title) + '</span>' +
         '<span class="meme-sub">' + esc(it.sub) + '</span></span></button>';
       s += rowHtml('meme-links', 'meme-link', urls);
@@ -158,6 +198,7 @@
 
     // 탭1: 이번 주 밈
     memeEl.innerHTML = memeListHtml(ITEMS);
+    wireImgFallback(memeEl);
     collect(memeCards, memeEl.querySelectorAll('.meme-card'));
 
     // 탭2: 신조어

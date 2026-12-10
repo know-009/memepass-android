@@ -12,6 +12,7 @@ import android.os.Handler
 import android.os.Looper
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import org.json.JSONObject
@@ -48,6 +49,10 @@ class MainActivity : Activity() {
         s.domStorageEnabled = true
         s.databaseEnabled = true
         s.loadsImagesAutomatically = true
+        // 라이브 데이터의 원격 사진(https 이미지)을 file:// 페이지 안에서도 그대로 불러온다
+        s.blockNetworkImage = false
+        @Suppress("DEPRECATION")
+        run { s.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE }
         s.useWideViewPort = true
         s.loadWithOverviewMode = true
         s.setSupportZoom(false)

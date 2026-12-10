@@ -9,6 +9,7 @@
 | --- | --- |
 | 화면 100% 그대로 | `app/src/main/assets/index.html` + `img_01.jpg`~`img_10.jpg` (미니앱 빌드 결과 그대로) |
 | 실시간 데이터 | 실행할 때마다 Firebase RTDB `/memepass/data.json` 을 받아 밈·신조어·주간 순위를 다시 그림 |
+| 실시간 사진 | 데이터의 `imgUrl`(또는 `https://` 인 `img`)로 새 밈 썸네일을 원격에서 바로 표시, 실패 시 번들 이미지로 폴백 |
 | 기본 데이터 | 네트워크가 없거나 실패하면 앱에 들어 있는 데이터 그대로 (직전 수신본은 localStorage 캐시) |
 | 외부 링크 | 유튜브·인스타·틱톡 링크는 확인창 없이 즉시 외부 앱/브라우저로 (`shouldOverrideUrlLoading` → `Intent.ACTION_VIEW`) |
 | 매일 알림 | 08:30 · 19:00 "🔥 실시간 밈 1~10위가 업데이트됐어요! 지금 확인해 보세요" (AlarmManager + NotificationChannel, 부팅 후 재등록) |
@@ -29,8 +30,11 @@ curl -X PUT -H 'Content-Type: application/json; charset=utf-8' \
   'https://know-shared-memo-default-rtdb.firebaseio.com/memepass/data.json'
 ```
 
-> 이미지 파일은 앱에 번들된 `img_01.jpg`~`img_10.jpg` 를 씁니다. 데이터에서 새 이미지 파일 이름을
-> 쓰면 그 이미지는 앱에 없으므로 표시되지 않습니다(같은 10장을 순서만 바꾸는 것은 정상 동작).
+> **사진도 실시간 원격 로딩** — 각 밈 항목에 `imgUrl`(예: `https://raw.githubusercontent.com/know-009/memepass-android/main/live/images/img_01.jpg`)
+> 또는 `img` 를 `https://` 주소로 넣으면 앱이 그 사진을 바로 띄웁니다. 원격 사진을 못 불러오면
+> 앱에 번들된 `img_01.jpg`~`img_10.jpg` 로 자동 폴백합니다(오프라인에서도 화면이 깨지지 않음).
+> 새 밈 사진은 `live/images/` 에 올리고 그 주소를 `imgUrl` 로 쓰면 됩니다 — 자세한 방법은 [`live/README.md`](live/README.md).
+> 피클 미니앱은 외부 이미지를 불러오지 못하므로 늘 로컬 `img` 를 씁니다(`imgUrl` 이 있어도 무시).
 
 ## 알림 설정 위치
 
