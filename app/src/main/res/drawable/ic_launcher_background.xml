@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 밈패스 시그니처: 웜 오렌지 → 비비드 코랄/핑크 → 딥 플럼 대각선 그라데이션 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="315"
+        android:startColor="#FF9A3C"
+        android:centerColor="#FF4D6D"
+        android:endColor="#7A0C36"
+        android:type="linear" />
+</shape>
