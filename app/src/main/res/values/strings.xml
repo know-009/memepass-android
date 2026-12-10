@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">밈패스</string>
+    <string name="notify_title">밈패스</string>
+    <string name="notify_text">🔥 실시간 밈 1~10위가 업데이트됐어요! 지금 확인해 보세요</string>
+    <string name="notify_channel_name">매일 밈 알림</string>
+    <string name="notify_channel_desc">매일 08:30 · 19:00에 실시간 밈 순위를 알려드려요.</string>
+</resources>

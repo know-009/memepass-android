@@ -1,0 +1,1259 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>밈패스 (MemePass)</title>
+<style>
+  :root {
+    --bg: #0c0c10;
+    --surface: rgba(255,255,255,0.10);
+    --surface-strong: rgba(255,255,255,0.18);
+    --text: #ffffff;
+    --muted: rgba(255,255,255,0.78);
+    --dim: rgba(255,255,255,0.52);
+    --accent: #ffdd57;
+    --live: #ff2d55;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  button { font-family: inherit; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: var(--bg); color: var(--text);
+    font-family: "Pretendard", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    overflow: hidden;
+  }
+  .stage {
+    position: relative;
+    width: 100%; height: 100%;
+    max-width: 520px; margin: 0 auto;
+    display: flex; flex-direction: column;
+    overflow: hidden;
+    background: #14141c;
+  }
+  @media (min-width: 540px) {
+    body { display: flex; align-items: center; justify-content: center; padding: 16px; background: #070709; }
+    .stage { height: min(860px, 94vh); border-radius: 28px; box-shadow: 0 24px 60px rgba(0,0,0,0.65); }
+  }
+  .bg-layer {
+    position: absolute; inset: 0; z-index: 0;
+    transition: background 0.45s ease;
+  }
+  .bg-glow {
+    position: absolute; width: 320px; height: 320px; border-radius: 50%;
+    filter: blur(70px); opacity: 0.42; pointer-events: none;
+    top: 16%; left: 50%; transform: translateX(-50%);
+    background: #ffffff;
+  }
+
+  /* Top story bars & header */
+  .top-chrome {
+    position: relative; z-index: 20;
+    padding: calc(env(safe-area-inset-top, 12px) + 10px) 14px 10px;
+    background: linear-gradient(180deg, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0) 100%);
+  }
+  .progress-row {
+    display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px;
+    margin-bottom: 12px;
+  }
+  .bar-track {
+    height: 3px; border-radius: 99px;
+    background: rgba(255,255,255,0.28); overflow: hidden;
+    min-width: 0;
+  }
+  .bar-fill {
+    height: 100%; width: 0%; background: #ffffff; border-radius: 99px;
+    transition: width 0.08s linear;
+  }
+  .header-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .brand {
+    display: flex; align-items: center; gap: 9px; min-width: 0;
+  }
+  .avatar {
+    width: 34px; height: 34px; border-radius: 50%;
+    background: linear-gradient(135deg, #ff5e7e, #ff9f43);
+    display: grid; place-items: center; font-weight: 800; font-size: 14px;
+    box-shadow: 0 0 0 2px rgba(255,255,255,0.85);
+    flex-shrink: 0;
+  }
+  .brand-meta { min-width: 0; }
+  .brand-title {
+    font-size: 13.5px; font-weight: 700; letter-spacing: -0.02em;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .brand-en { font-weight: 600; color: rgba(255,255,255,0.72); }
+  .brand-sub { font-size: 11px; color: var(--dim); display: flex; align-items: center; gap: 4px; }
+  .brand-sub .dot {
+    width: 5px; height: 5px; border-radius: 50%; background: var(--live);
+    box-shadow: 0 0 0 0 rgba(255,45,85,0.6); animation: livePulse 1.8s infinite;
+    flex-shrink: 0;
+  }
+  .header-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+  .pill-btn {
+    border: 0; border-radius: 999px; padding: 6px 9px;
+    background: rgba(0,0,0,0.35); color: #fff;
+    font-size: 11.5px; font-weight: 600; cursor: pointer;
+    backdrop-filter: blur(8px); white-space: nowrap;
+  }
+  .pill-btn.hbtn {
+    padding: 6px 9px;
+    font-size: 11.5px; font-weight: 800; letter-spacing: -0.02em;
+    color: rgba(255,255,255,0.92);
+    background: rgba(255,255,255,0.10);
+    border: 1px solid rgba(255,255,255,0.18);
+  }
+  .pill-btn.hbtn:active { transform: scale(0.96); background: rgba(255,255,255,0.18); }
+  .pill-btn.overview {
+    padding: 6px 10px;
+    font-size: 11.5px; font-weight: 800; letter-spacing: -0.02em;
+    color: #231a00;
+    background: linear-gradient(135deg, #ffe680 0%, #ffdd57 55%, #ffc93c 100%);
+    border: 1px solid rgba(255,255,255,0.55);
+    box-shadow: 0 4px 14px rgba(255,200,60,0.32);
+  }
+  .pill-btn.overview:active { transform: scale(0.96); }
+  /* 좁은 화면(갤럭시 S26 360~412px)에서 브랜드 + 버튼 3개가 한 줄에 */
+  @media (max-width: 430px) {
+    .brand-en { display: none; }
+    .header-row { gap: 6px; }
+    .brand { gap: 8px; }
+    .brand-title { font-size: 13px; }
+  }
+
+  /* Main story body */
+  .story-body {
+    position: relative; z-index: 10; flex: 1;
+    display: flex; flex-direction: column; justify-content: space-between;
+    padding: 4px 12px calc(env(safe-area-inset-bottom, 0px) + 24px);
+    min-height: 0;
+  }
+  .tap-zones {
+    position: absolute; inset: 0; z-index: 12;
+    display: grid; grid-template-columns: 32% 68%;
+  }
+  .hero-area {
+    position: absolute; inset: 0; z-index: 13;  /* 위에 놓이지만 탭은 통과시킨다 */
+    text-align: center;
+    --card-w: min(264px, 66vw, 36vh);
+    --card-half: min(132px, 33vw, 18vh);
+    --side-w: 50px;
+    --card-cy: 49%;                 /* 사진 세로 중심 = 화면 높이의 49% */
+    --chrome-h: 132px;              /* 상단 헤더 실제 높이 (스크립트가 채운다) */
+    pointer-events: none;
+  }
+
+  /* LIVE 배지 + 페이지 카운터: 왼쪽 위 모서리에 작게 나란히 */
+  .hero-top {
+    position: absolute; top: 0; left: 1px; right: 1px;
+    display: flex; flex-direction: row; align-items: center; gap: 6px;
+    justify-content: flex-start;
+    flex-shrink: 0; min-width: 0;
+  }
+  .hero-badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-family: "Pretendard", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    font-size: 11px; line-height: 1.3; font-weight: 800; letter-spacing: -0.01em;
+    color: #240a12;
+    background: linear-gradient(135deg, #ffd166 0%, #ff8fab 52%, #ff4d6d 100%);
+    text-shadow: none;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.34), 0 0 0 1px rgba(255,255,255,0.5) inset;
+    will-change: transform;
+    animation: badgeIn 0.45s cubic-bezier(.2,.9,.3,1.25) both;
+    white-space: nowrap;
+  }
+  .hero-badge .fire {
+    font-size: 10px; line-height: 1; flex-shrink: 0;
+    filter: drop-shadow(0 0 4px rgba(255,90,60,0.5));
+  }
+  @keyframes livePulse {
+    0% { box-shadow: 0 0 0 0 rgba(255,45,85,0.55); }
+    70% { box-shadow: 0 0 0 7px rgba(255,45,85,0); }
+    100% { box-shadow: 0 0 0 0 rgba(255,45,85,0); }
+  }
+  @keyframes badgeIn {
+    from { opacity: 0; transform: translateY(-8px) scale(0.92); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .page-counter {
+    display: inline-flex; align-items: baseline; gap: 2px;
+    font-size: 10.5px; font-weight: 700; letter-spacing: 0.10em;
+    color: rgba(255,255,255,0.74);
+    font-family: "Barlow Condensed", "Pretendard", sans-serif;
+    padding: 3px 7px; border-radius: 999px;
+    background: rgba(0,0,0,0.30);
+    border: 1px solid rgba(255,255,255,0.16);
+    white-space: nowrap;
+  }
+  .page-counter b { color: #ffffff; font-size: 11.5px; letter-spacing: 0.04em; }
+
+  /* 사진 카드는 화면 정중앙에, 링크 버튼 3개는 사진 오른쪽 가장자리에 딱 붙게 */
+  .card-stage {
+    position: absolute; top: var(--card-cy); left: 0; right: 0;
+    transform: translateY(-50%);   /* 사진 중심을 그 지점에 맞춘다 */
+    width: 100%;                   /* 화면 전체 폭 */
+    display: flex; align-items: center; justify-content: center;
+    min-width: 0; flex-shrink: 0;
+  }
+  .side-links {
+    position: absolute;
+    left: min(calc(50% + var(--card-half) + 7px), calc(100% - var(--side-w) - 3px));
+    top: 50%; transform: translateY(-50%);
+    width: var(--side-w); flex-shrink: 0; z-index: 30;
+    pointer-events: auto;
+  }
+  .side-links-group {
+    display: none; flex-direction: column; gap: 8px;
+    width: 100%; min-width: 0;
+  }
+  .side-links-group.active { display: flex; }
+  .side-link {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 4px; min-height: 48px; padding: 6px 2px;
+    border-radius: 14px;
+    background: rgba(255,255,255,0.14);
+    border: 1px solid rgba(255,255,255,0.28);
+    color: #fff; text-decoration: none;
+    font-size: 12px; font-weight: 800; letter-spacing: -0.02em;
+    white-space: nowrap; cursor: pointer;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    transition: transform 0.12s ease, background 0.18s ease;
+    pointer-events: auto;
+  }
+  .side-link:active { transform: scale(0.95); background: rgba(255,255,255,0.26); }
+  .side-ico { width: 18px; height: 18px; display: block; flex-shrink: 0; }
+
+  .visual-card {
+    width: var(--card-w);
+    aspect-ratio: 1 / 1;
+    pointer-events: none;
+    border-radius: 22px;
+    overflow: hidden;
+    background: rgba(255,255,255,0.12);
+    border: 1px solid rgba(255,255,255,0.28);
+    box-shadow: 0 18px 44px rgba(0,0,0,0.42), 0 0 0 1px rgba(0,0,0,0.2);
+    position: relative;
+    flex-shrink: 0;
+  }
+  .visual-card img {
+    width: 100%; height: 100%;
+    object-fit: cover; object-position: center;
+    display: block;
+    animation: cardIn 0.55s ease both;
+  }
+  @keyframes cardIn {
+    from { opacity: 0; transform: scale(1.06); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  .visual-card::after {
+    content: "";
+    position: absolute; left: 0; right: 0; bottom: 0; height: 46%;
+    background: linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.55) 100%);
+    pointer-events: none;
+  }
+  .platform-badge {
+    position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); z-index: 2;
+    background: rgba(12,12,16,0.72); color: #fff; font-size: 11px; font-weight: 700;
+    padding: 4px 11px; border-radius: 999px;
+    border: 1px solid rgba(255,255,255,0.28);
+    backdrop-filter: blur(8px);
+    white-space: nowrap;
+    max-width: calc(100% - 20px);
+    overflow: hidden; text-overflow: ellipsis;
+  }
+
+  .trend-title {
+    margin: 2px 0 0;
+    font-family: "Black Han Sans", "Jua", "Pretendard", sans-serif;
+    font-size: 28px; line-height: 1.16; font-weight: 400;
+    text-shadow: 0 4px 16px rgba(0,0,0,0.28);
+    word-break: keep-all;
+  }
+  .trend-sub {
+    font-size: 12.5px; color: var(--muted); font-weight: 600;
+    margin-top: -3px;
+    word-break: keep-all;
+  }
+  .translator-box {
+    position: absolute; left: 12px; right: 12px;
+    top: calc(var(--card-cy) + var(--card-w) / 2 + 16px);
+    background: rgba(0,0,0,0.40);
+    border: 1px solid rgba(255,255,255,0.18);
+    border-radius: 20px;
+    padding: 16px 17px 17px;
+    text-align: left;
+    backdrop-filter: blur(12px);
+  }
+  .translator-label {
+    font-size: 12px; font-weight: 800; color: var(--accent);
+    margin-bottom: 7px; letter-spacing: 0.02em;
+  }
+  .translator-text {
+    font-size: 15px; line-height: 1.58; color: #fff;
+    margin: 0; word-break: keep-all;
+  }
+
+  /* 위로 스와이프 안내 */
+  .swipe-hint {
+    position: absolute; left: 0; right: 0;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 5px);
+    z-index: 14;
+    display: flex; align-items: center; justify-content: center; gap: 4px;
+    font-size: 10.5px; font-weight: 700; letter-spacing: 0.01em;
+    color: rgba(255,255,255,0.5);
+    pointer-events: none;
+    animation: hintBob 2.8s ease-in-out infinite;
+  }
+  .swipe-hint .arw { font-size: 8px; color: var(--accent); opacity: 0.85; }
+  .swipe-hint.hidden { display: none; }
+  @keyframes hintBob {
+    0%, 100% { transform: translateY(0); opacity: 0.62; }
+    50% { transform: translateY(-3px); opacity: 1; }
+  }
+
+  /* Overview modal — 화면 꽉 차는 전체화면, 아래에서 위로 슬라이드 */
+  .sheet {
+    position: fixed; inset: 0; z-index: 60;
+    width: 100%; height: 100%; max-width: none; border-radius: 0;
+    background: rgba(12,12,16,0.97); backdrop-filter: blur(16px);
+    padding: calc(env(safe-area-inset-top, 12px) + 16px) 16px calc(env(safe-area-inset-bottom, 12px) + 22px);
+    display: flex; flex-direction: column; gap: 12px; overflow-y: auto;
+    overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+    transform: translateY(100%);
+    visibility: hidden; pointer-events: none;
+    will-change: transform;
+    transition: transform 0.38s cubic-bezier(0.22, 0.9, 0.28, 1), visibility 0s linear 0.38s;
+  }
+  .sheet.open {
+    transform: translateY(0);
+    visibility: visible; pointer-events: auto;
+    transition: transform 0.38s cubic-bezier(0.22, 0.9, 0.28, 1), visibility 0s linear 0s;
+  }
+  .sheet-grip {
+    width: 42px; height: 4px; border-radius: 999px; flex-shrink: 0;
+    background: rgba(255,255,255,0.26); margin: -6px auto 0;
+  }
+  .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .sheet-title { font-size: 16.5px; font-weight: 800; margin: 0; line-height: 1.3; word-break: keep-all; }
+  .sheet-sub { font-size: 11.5px; font-weight: 700; color: rgba(255,255,255,0.6); }
+
+  /* Overview tabs: 3개 */
+  .ov-tabs {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px;
+    padding: 4px; border-radius: 14px;
+    background: rgba(255,255,255,0.07);
+    flex-shrink: 0;
+  }
+  .ov-tab {
+    border: 0; background: transparent; color: rgba(255,255,255,0.6);
+    border-radius: 11px; padding: 8px 3px; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    line-height: 1.22; word-break: keep-all;
+  }
+  .ov-tab-main { font-size: 12px; font-weight: 800; white-space: nowrap; }
+  .ov-tab-sub { font-size: 9.5px; font-weight: 700; color: var(--dim); }
+  .ov-tab.active { background: rgba(255,255,255,0.17); color: #fff; box-shadow: 0 3px 12px rgba(0,0,0,0.28); }
+  .ov-tab.active .ov-tab-sub { color: rgba(255,255,255,0.72); }
+  .ov-panel { display: none; flex-direction: column; gap: 12px; min-width: 0; }
+  .ov-panel.active { display: flex; }
+
+  /* Tab1: 이번 주 밈 10 */
+  .meme-list { display: flex; flex-direction: column; gap: 9px; }
+  .meme-card {
+    border-radius: 15px; overflow: hidden;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.09);
+  }
+  .meme-card.current { border-color: rgba(255,221,87,0.55); background: rgba(255,221,87,0.10); }
+  .meme-row {
+    display: flex; align-items: center; gap: 10px;
+    width: 100%; min-width: 0; padding: 8px 10px 6px 8px;
+    text-align: left; cursor: pointer;
+    background: transparent; border: 0;
+    color: #fff;
+  }
+  .meme-row:active { background: rgba(255,255,255,0.08); }
+  .meme-links { display: flex; gap: 6px; padding: 0 10px 9px 36px; }
+  .meme-link {
+    flex: 1; min-width: 0; text-align: center; text-decoration: none;
+    font-size: 10.5px; font-weight: 800; letter-spacing: -0.01em;
+    padding: 6px 0; border-radius: 999px; color: #fff;
+    background: rgba(255,255,255,0.10);
+    border: 1px solid rgba(255,255,255,0.14);
+    white-space: nowrap;
+  }
+  .meme-link:active { transform: scale(0.97); }
+  .meme-link.yt { background: rgba(255,0,51,0.58); border-color: rgba(255,0,51,0.42); }
+  .meme-link.ig { background: linear-gradient(135deg, rgba(225,48,108,0.72), rgba(247,119,55,0.72)); border-color: rgba(255,255,255,0.18); }
+  .meme-link.th { background: rgba(24,24,28,0.92); border-color: rgba(255,255,255,0.16); }
+  .meme-rank {
+    flex-shrink: 0; width: 18px; text-align: center;
+    font-family: "Barlow Condensed", "Pretendard", sans-serif;
+    font-size: 14px; font-weight: 800; color: var(--accent); letter-spacing: 0.02em;
+  }
+  .meme-thumb {
+    flex-shrink: 0; width: 46px; height: 46px; border-radius: 11px;
+    object-fit: cover; display: block;
+    background: rgba(255,255,255,0.1);
+    border: 1px solid rgba(255,255,255,0.16);
+  }
+  .meme-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .meme-name {
+    font-size: 13.5px; font-weight: 800; line-height: 1.3;
+    word-break: keep-all; overflow-wrap: anywhere;
+  }
+  .meme-sub {
+    font-size: 11px; color: var(--dim);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .ov-hint {
+    font-size: 11px; color: var(--dim); text-align: center;
+    padding: 2px 0 4px; word-break: keep-all;
+  }
+
+  /* Tab2: 신조어 30 */
+  .word-top {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+    padding: 0 2px;
+  }
+  .word-top-title { font-size: 13px; font-weight: 800; word-break: keep-all; }
+  .word-top-title span { color: var(--accent); }
+  .word-top-cnt {
+    font-family: "Barlow Condensed", "Pretendard", sans-serif;
+    font-size: 11px; font-weight: 800; color: var(--dim); letter-spacing: 0.04em;
+  }
+  .wd-list { display: flex; flex-direction: column; gap: 8px; }
+  .wd-item {
+    border-radius: 15px;
+    background: rgba(255,255,255,0.055);
+    border: 1px solid rgba(255,255,255,0.09);
+    padding: 12px 13px 13px;
+  }
+  .wd-top {
+    display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+    margin-bottom: 7px; min-width: 0;
+  }
+  .wd-idx {
+    flex-shrink: 0;
+    font-family: "Barlow Condensed", "Pretendard", sans-serif;
+    font-size: 11px; font-weight: 800; color: rgba(255,255,255,0.38); letter-spacing: 0.03em;
+  }
+  .wd-w {
+    margin: 0; font-size: 16px; font-weight: 800; line-height: 1.2;
+    letter-spacing: -0.01em; word-break: keep-all;
+  }
+  .wd-when {
+    flex-shrink: 0; margin-left: auto;
+    font-size: 9.5px; font-weight: 800; color: var(--accent);
+    background: rgba(255,221,87,0.14); border: 1px solid rgba(255,221,87,0.22);
+    border-radius: 999px; padding: 2px 8px; white-space: nowrap;
+  }
+  .wd-desc {
+    margin: 0 0 9px; font-size: 13px; line-height: 1.64;
+    color: rgba(255,255,255,0.87); word-break: keep-all;
+  }
+  .wd-ex {
+    margin: 0; font-size: 12px; line-height: 1.5;
+    color: #fff5cf; background: rgba(0,0,0,0.34);
+    border-left: 2px solid var(--accent);
+    border-radius: 0 10px 10px 0; padding: 8px 11px;
+    word-break: keep-all;
+  }
+  .wd-ex b { color: var(--accent); font-weight: 800; }
+
+  /* Weekly archive (6 months) */
+  .arch-note {
+    font-size: 11.5px; line-height: 1.5; color: rgba(255,255,255,0.76);
+    background: rgba(255,221,87,0.10);
+    border: 1px solid rgba(255,221,87,0.28);
+    border-radius: 12px; padding: 10px 12px;
+    word-break: keep-all; flex-shrink: 0;
+  }
+  .arch-note b { color: var(--accent); }
+  .chip-row {
+    display: flex; gap: 6px; overflow-x: auto;
+    padding: 1px 0 5px; min-width: 0;
+    scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  }
+  .chip-row::-webkit-scrollbar { display: none; }
+  .chip {
+    flex: 0 0 auto; white-space: nowrap;
+    border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.06);
+    color: rgba(255,255,255,0.75); border-radius: 999px; padding: 7px 12px;
+    font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  .chip.active { background: var(--accent); border-color: var(--accent); color: #241a00; }
+  .arch-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .arch-period { font-size: 16px; font-weight: 800; letter-spacing: -0.01em; }
+  .arch-range {
+    font-family: "Barlow Condensed", "Pretendard", sans-serif;
+    font-size: 12px; font-weight: 700; color: var(--dim); letter-spacing: 0.04em;
+  }
+  .arch-tagline { font-size: 11.5px; color: var(--accent); font-weight: 700; margin-top: -6px; word-break: keep-all; }
+  .arch-list { display: flex; flex-direction: column; gap: 8px; }
+  .arch-live-hint { font-size: 11px; color: var(--dim); word-break: keep-all; }
+  .wk-card {
+    border: 1px solid rgba(255,255,255,0.10);
+    background: rgba(255,255,255,0.05);
+    border-radius: 14px; padding: 11px 12px;
+  }
+  .wk-top { display: flex; align-items: center; gap: 7px; min-width: 0; }
+  .wk-rank {
+    flex-shrink: 0; font-family: "Barlow Condensed", "Pretendard", sans-serif;
+    font-size: 12px; font-weight: 800; color: var(--accent);
+  }
+  .wk-kind {
+    flex-shrink: 0; font-size: 9.5px; font-weight: 800;
+    padding: 2px 6px; border-radius: 999px;
+  }
+  .wk-kind.meme { background: rgba(255,77,109,0.22); color: #ff9bae; }
+  .wk-kind.trend { background: rgba(255,221,87,0.20); color: #ffdf7e; }
+  .wk-name {
+    min-width: 0; font-size: 13.5px; font-weight: 800; line-height: 1.3;
+    word-break: keep-all; overflow-wrap: anywhere;
+  }
+  .wk-desc {
+    margin: 6px 0 0; font-size: 12px; line-height: 1.5;
+    color: rgba(255,255,255,0.72); word-break: keep-all;
+  }
+  .wk-links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+  .wk-link {
+    text-decoration: none; color: #fff;
+    font-size: 10.5px; font-weight: 800;
+    padding: 5px 10px; border-radius: 999px;
+    background: rgba(255,255,255,0.10);
+    border: 1px solid rgba(255,255,255,0.14);
+  }
+  .wk-link.yt { background: rgba(255,0,51,0.58); }
+  .wk-link.ig { background: linear-gradient(135deg, rgba(225,48,108,0.7), rgba(247,119,55,0.7)); }
+  .wk-link.th { background: rgba(24,24,28,0.88); }
+  .wk-live {
+    display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0;
+    text-align: left; color: #fff; cursor: pointer;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 11px; padding: 8px 10px;
+  }
+  .wk-live:active { background: rgba(255,255,255,0.13); }
+  .wk-live-body { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
+  .wk-live .wk-name { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wk-sub {
+    font-size: 10.5px; color: var(--dim);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .wk-arrow { flex-shrink: 0; color: var(--dim); font-size: 15px; line-height: 1; }
+  .wk-live-card {
+    border-radius: 12px; overflow: hidden;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+  .wk-live-card .wk-live {
+    background: transparent; border: 0; border-radius: 0;
+    padding: 9px 10px 6px;
+  }
+  .wk-live-card .wk-live:active { background: rgba(255,255,255,0.08); }
+  .wk-live-card .wk-links { flex-wrap: nowrap; margin: 0; padding: 0 10px 9px; }
+  .wk-live-card .wk-link { flex: 1; min-width: 0; text-align: center; padding: 6px 0; white-space: nowrap; }
+
+  @media (max-height: 820px) {
+  }
+  @media (max-height: 700px) {
+    .hero-area { --card-w: min(224px, 60vw, 30vh); --card-half: min(112px, 30vw, 15vh); }
+    .hero-area { gap: 7px; }
+    .side-links-group { gap: 7px; }
+    .side-link { min-height: 48px; font-size: 11.5px; gap: 3px; }
+    .side-ico { width: 16px; height: 16px; }
+    .trend-sub { font-size: 11.5px; }
+    .translator-box { padding: 13px 14px 14px; border-radius: 17px; }
+    .translator-label { font-size: 11.5px; margin-bottom: 5px; }
+    .translator-text { font-size: 14px; line-height: 1.52; }
+  }
+  @media (min-width: 640px) {
+    .sheet { align-items: center; padding-left: 28px; padding-right: 28px; }
+    .sheet > * { width: 100%; max-width: 600px; }
+    .sheet > .sheet-grip { width: 42px; }
+  }
+  @media (max-width: 360px) {
+    .ov-tab-main { font-size: 11px; }
+    .ov-tab-sub { font-size: 9px; }
+    .pill-btn.hbtn, .pill-btn.overview { font-size: 11px; padding: 6px 8px; }
+    .header-actions { gap: 4px; }
+    .brand-title { font-size: 12.5px; }
+  }
+  @media (max-width: 340px) {
+    .hero-area { --card-w: min(200px, 58vw, 30vh); --card-half: min(100px, 29vw, 15vh); }
+    .meme-name { font-size: 12.5px; }
+    .wd-w { font-size: 13.5px; }
+  }
+  @media (max-height: 660px) {
+    .hero-area { --card-w: min(200px, 56vw, 28vh); --card-half: min(100px, 28vh, 14vh); }
+    .translator-box { padding: 12px 13px 13px; }
+    .translator-text { font-size: 13.5px; line-height: 1.45; }
+  }
+
+  /* 헤더 버튼 3개: 오른쪽에 세로로 쌓는다 (전체보기 → 신조어 → 주간순위) */
+  .header-row { align-items: flex-start; }
+  .header-actions {
+    flex-direction: column; align-items: stretch; gap: 5px;
+  }
+  .header-actions .pill-btn {
+    padding: 5px 11px; font-size: 11.5px; line-height: 1.35;
+    text-align: center; letter-spacing: -0.02em;
+  }
+  .header-actions .pill-btn.overview { font-weight: 800; }
+
+  /* 주간 순위: 기간별 블록을 정적으로 모두 두고 선택된 것만 보여 준다 */
+  .arch-period-block {
+    display: none; flex-direction: column; gap: 12px; min-width: 0;
+  }
+  .arch-period-block.active { display: flex; }
+  .wk-links .wk-link.single { flex: 1; min-width: 0; text-align: center; }
+
+  /* 좌상단 배지·페이지 카운터는 상단 헤더 바로 아래에 붙는다 */
+  .hero-top { top: var(--chrome-h); }
+
+  /* 유행 이름: 사진 위 압도적으로 큰 흰 헤드라인 (JS가 2줄·남은 높이에 맞춰 크기 조정)
+     사진은 화면 49%에 고정돼 있으므로 제목은 그 위 남은 공간 안에서만 커진다 */
+  .hero-head {
+    position: absolute; top: calc(var(--chrome-h) + 34px);
+    left: 0; right: 0;
+    display: flex; flex-direction: column; align-items: center;
+    gap: 1px; min-width: 0; max-width: 100%; flex-shrink: 0;
+    align-self: stretch; text-align: center;
+  }
+  .hero-head .trend-title {
+    margin: 0;
+    font-family: "Black Han Sans", "Jua", "Pretendard", sans-serif;
+    font-size: clamp(34px, 10vw, 46px);
+    line-height: 1.12;
+    font-weight: 900;
+    letter-spacing: -0.025em;
+    color: #ffffff;
+    text-align: center;
+    text-shadow: 0 3px 14px rgba(0,0,0,0.55), 0 1px 2px rgba(0,0,0,0.45);
+    word-break: keep-all; overflow-wrap: anywhere;
+    text-wrap: balance;
+    max-width: 100%; padding: 0 2px;
+  }
+  .hero-head .trend-sub {
+    margin-top: 1px;
+    font-size: 12px;
+    color: rgba(255,255,255,0.84);
+  }
+  @media (max-height: 720px) {
+    .hero-head .trend-sub { font-size: 11.5px; }
+  }
+
+  /* ── 2026-12-10: 배지·카운터를 브랜드(MP 밈패스) 글자 바로 아래 왼쪽에 붙인다 ── */
+  .header-left {
+    display: flex; flex-direction: column; align-items: flex-start;
+    gap: 6px; min-width: 0; flex: 0 1 auto;
+  }
+  .header-left .hero-top {
+    position: static; top: auto; left: auto; right: auto;
+    margin: 0 0 0 42px;      /* 아바타(34) + 간격(8) = 브랜드 글자와 왼쪽 선을 맞춘다 */
+    gap: 6px;
+  }
+
+  /* ── 제목·부제는 상단 헤더 바로 아래에서 시작한다 (JS가 top과 크기를 잡는다) ── */
+  .hero-head { top: calc(var(--chrome-h) + 4px); }
+
+  /* ── 화면 아래 가운데: 반투명 더블 쉐브론 (위로 올려 전체보기) ── */
+  .scroll-cue {
+    position: absolute; left: 50%;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 6px);
+    transform: translateX(-50%);
+    z-index: 14;
+    display: grid; place-items: center;
+    width: 52px; height: 34px; padding: 0; margin: 0;
+    border: 0; background: none; color: rgba(255,255,255,0.52);
+    pointer-events: auto; cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    animation: cueBob 1.9s ease-in-out infinite;
+  }
+  .scroll-cue svg { width: 32px; height: 26px; display: block; overflow: visible; }
+  .scroll-cue svg path {
+    fill: none; stroke: currentColor; stroke-width: 2.6;
+    stroke-linecap: round; stroke-linejoin: round;
+    filter: drop-shadow(0 1px 4px rgba(0,0,0,0.45));
+  }
+  .scroll-cue:active svg path { stroke: rgba(255,255,255,0.88); }
+  @keyframes cueBob {
+    0%, 100% { transform: translate(-50%, 0); opacity: 0.58; }
+    50%      { transform: translate(-50%, -4px); opacity: 0.95; }
+  }
+  @media (prefers-reduced-motion: reduce) { .scroll-cue { animation: none; } }
+
+  /* ── 높이가 낮은 실제 폰 화면(360×500 안팎): 상단·사진을 조금 줄여 제목 자리를 만든다 ── */
+  @media (max-height: 620px) {
+    .top-chrome { padding-top: calc(env(safe-area-inset-top, 12px) + 6px); padding-bottom: 6px; }
+    .progress-row { margin-bottom: 9px; }
+    .header-actions { gap: 4px; }
+    .header-actions .pill-btn { padding: 3px 10px; font-size: 11px; line-height: 1.28; }
+    .header-left { gap: 4px; }
+    .brand { gap: 8px; }
+    .avatar { width: 28px; height: 28px; font-size: 12px; }
+    .brand-title { font-size: 12.5px; }
+    .brand-sub { font-size: 10.5px; }
+    .header-left .hero-top { margin-left: 36px; gap: 5px; }
+    .hero-badge { font-size: 10px; padding: 2px 7px; }
+    .page-counter { font-size: 9.5px; padding: 2px 6px; }
+    .page-counter b { font-size: 10.5px; }
+    .hero-area { --card-w: min(190px, 54vw, 26vh); --card-half: min(95px, 27vw, 13vh); }
+    .hero-head .trend-sub { font-size: 11px; }
+    .translator-box { padding: 11px 12px 12px; }
+    .translator-label { font-size: 11px; margin-bottom: 4px; }
+    .translator-text { font-size: 13px; line-height: 1.42; }
+  }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <div class="bg-layer" id="bgLayer" style="background:linear-gradient(155deg, #d35400 0%, #8e2408 55%, #1e1210 100%)"></div>
+  <div class="bg-glow"></div>
+
+  <div class="top-chrome">
+    <div class="progress-row" id="progressRow"><div class="bar-track"><div class="bar-fill"></div></div><div class="bar-track"><div class="bar-fill"></div></div><div class="bar-track"><div class="bar-fill"></div></div><div class="bar-track"><div class="bar-fill"></div></div><div class="bar-track"><div class="bar-fill"></div></div><div class="bar-track"><div class="bar-fill"></div></div><div class="bar-track"><div class="bar-fill"></div></div><div class="bar-track"><div class="bar-fill"></div></div><div class="bar-track"><div class="bar-fill"></div></div><div class="bar-track"><div class="bar-fill"></div></div></div>
+    <div class="header-row">
+      <div class="header-left">
+        <div class="brand">
+          <div class="avatar">MP</div>
+          <div class="brand-meta">
+            <div class="brand-title">밈패스<span class="brand-en"> (MemePass)</span></div>
+            <div class="brand-sub" id="dateSub"><span class="dot"></span><span id="dateText">2026.12.10</span>&nbsp;· 실시간 트렌드</div>
+          </div>
+        </div>
+        <div class="hero-top">
+          <div class="hero-badge" id="heroBadge">
+            <span class="fire">🔥</span>
+            <span id="badgeLabel">실시간 밈/유행</span>
+          </div>
+          <div class="page-counter" id="pageCounter"><b id="curNum">01</b> / <span id="totalNum">10</span></div>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button class="pill-btn overview" id="btnOverview" type="button">전체보기</button>
+        <button class="pill-btn hbtn" id="btnSlang" type="button">신조어</button>
+        <button class="pill-btn hbtn" id="btnArchive" type="button">주간순위</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="story-body">
+    <div class="tap-zones" id="tapZones">
+      <div id="tapPrev" aria-label="이전"></div>
+      <div id="tapNext" aria-label="다음"></div>
+    </div>
+
+    <button class="scroll-cue" id="scrollCue" type="button" aria-label="위로 올려 전체보기"><svg viewBox="0 0 34 28" aria-hidden="true"><path d="M7 16.6 L17 6.4 L27 16.6" /><path d="M7 24 L17 13.8 L27 24" /></svg></button>
+  </div>
+
+  <!-- 사진·제목·번역기: 화면(스테이지) 전체 높이를 기준으로 자리를 잡는 층 -->
+  <div class="hero-area">
+      <div class="hero-head">
+        <h1 class="trend-title" id="trendTitle">곶감 챌린지</h1>
+        <div class="trend-sub" id="trendSub">미안, 이제 곶감 (곧 갈게)</div>
+      </div>
+
+      <div class="card-stage">
+        <div class="visual-card">
+          <img id="cardImg" src="img_01.jpg" alt="곶감 챌린지">
+          <div class="platform-badge" id="platformBadge">쇼츠 · 릴스 · 틱톡</div>
+        </div>
+
+        <div class="side-links" id="sideLinks"><div class="side-links-group active" data-idx="0"><a class="side-link" href="https://www.youtube.com/shorts/wk_KNLjprSg" aria-label="유튜브"><svg class="side-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="4.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M10 9.1 L16.2 12 L10 14.9 Z" fill="currentColor"/></svg><span>유튜브</span></a><a class="side-link" href="https://www.instagram.com/explore/tags/%EA%B3%B6%EA%B0%90%EC%B1%8C%EB%A6%B0%EC%A7%80/" aria-label="인스타"><svg class="side-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5.5" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="12" cy="12" r="4.1" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="17.3" cy="6.8" r="1.35" fill="currentColor"/></svg><span>인스타</span></a><a class="side-link" href="https://www.tiktok.com/tag/%EA%B3%B6%EA%B0%90%EC%B1%8C%EB%A6%B0%EC%A7%80" aria-label="틱톡"><svg class="side-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="17.4" r="2.9"/><path d="M11.9 17.4V4.9"/><path d="M11.9 5.6c3.1 1.4 4.4 3.4 5 6.2"/></svg><span>틱톡</span></a></div><div class="side-links-group" data-idx="1"><a class="side-link" href="https://www.youtube.com/shorts/RsLSUNKcpYg" aria-label="유튜브"><svg class="side-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="4.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M10 9.1 L16.2 12 L10 14.9 Z" fill="currentColor"/></svg><span>유튜브</span></a><a class="side-link" href="https://www.instagram.com/explore/tags/%EC%A4%B4%EC%A4%B4%EC%9D%B4%EC%95%BC/" aria-label="인스타"><svg class="side-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5.5" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="12" cy="12" r="4.1" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="17.3" cy="6.8" r="1.35" fill="currentColor"/></svg><span>인스타</span></a><a class="side-link" href="https://www.tiktok.com/tag/%EC%A4%B4%EC%A4%B4%EC%9D%B4%EC%95%BC" aria-label="틱톡"><svg class="side-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="17.4" r="2.9"/><path d="M11.9 17.4V4.9"/><path d="M11.9 5.6c3.1 1.4 4.4 3.4 5 6.2"/></svg><span>틱톡</span></a></div><div class="side-links-group" data-idx="2"><a class="side-link" href="https://www.youtube.com/shorts/s_izaxGlHQA" aria-label="유튜브"><svg class="side-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="4.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M10 9.1 L16.2 12 L10 14.9 Z" fill="currentColor"/></svg><span>유튜브</span></a><a class="side-link" href="https://www.instagram.com/explore/tags/%EB%A3%A8%EB%93%9C%EC%B1%8C%EB%A6%B0%EC%A7%80/" aria-label="인스타"><svg class="side-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5.5" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="12" cy="12" r="4.1" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="17.3" cy="6.8" r="1.35" fill="currentColor"/></svg><span>인스타</span></a><a class="side-link" href="https://www.tiktok.com/tag/%EB%A3%A8%EB%93%9C%EC%B1%8C%EB%A6%B0%EC%A7%80" aria-label="틱톡"><svg class="side-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="17.4" r="2.9"/><path d="M11.9 17.4V4.9"/><path d="M11.9 5.6c3.1 1.4 4.4 3.4 5 6.2"/></svg><span>틱톡</span></a></div><div class="side-links-group" data-idx="3"><a class="side-link" href="https://www.youtube.com/watch?v=o6KvKuSviA0" aria-label="유튜브"><svg class="side-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="4.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M10 9.1 L16.2 12 L10 14.9 Z" fill="currentColor"/></svg><span>유튜브</span></a><a class="side-link" href="https://www.instagram.com/explore/tags/%EC%97%B0%EC%95%A0%EC%9D%98%EC%A1%B0%EA%B1%B4/" aria-label="인스타"><svg class="side-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5.5" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="12" cy="12" r="4.1" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="17.3" cy="6.8" r="1.35" fill="currentColor"/></svg><span>인스타</span></a><a class="side-link" href="https://www.tiktok.com/tag/%EC%97%B0%EC%95%A0%EC%9D%98%EC%A1%B0%EA%B1%B4" aria-label="틱톡"><svg class="side-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="17.4" r="2.9"/><path d="M11.9 17.4V4.9"/><path d="M11.9 5.6c3.1 1.4 4.4 3.4 5 6.2"/></svg><span>틱톡</span></a></div><div class="side-links-group" data-idx="4"><a class="side-link" href="https://www.youtube.com/shorts/dRLZTsWGq1k" aria-label="유튜브"><svg class="side-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="4.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M10 9.1 L16.2 12 L10 14.9 Z" fill="currentColor"/></svg><span>유튜브</span></a><a class="side-link" href="https://www.instagram.com/explore/tags/2apples/" aria-label="인스타"><svg class="side-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5.5" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="12" cy="12" r="4.1" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="17.3" cy="6.8" r="1.35" fill="currentColor"/></svg><span>인스타</span></a><a class="side-link" href="https://www.tiktok.com/tag/2apples" aria-label="틱톡"><svg class="side-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="17.4" r="2.9"/><path d="M11.9 17.4V4.9"/><path d="M11.9 5.6c3.1 1.4 4.4 3.4 5 6.2"/></svg><span>틱톡</span></a></div><div class="side-links-group" data-idx="5"><a class="side-link" href="https://www.youtube.com/watch?v=OTLSN4748vE" aria-label="유튜브"><svg class="side-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="4.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M10 9.1 L16.2 12 L10 14.9 Z" fill="currentColor"/></svg><span>유튜브</span></a><a class="side-link" href="https://www.instagram.com/explore/tags/husshusshuss/" aria-label="인스타"><svg class="side-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5.5" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="12" cy="12" r="4.1" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="17.3" cy="6.8" r="1.35" fill="currentColor"/></svg><span>인스타</span></a><a class="side-link" href="https://www.tiktok.com/tag/husshuss" aria-label="틱톡"><svg class="side-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="17.4" r="2.9"/><path d="M11.9 17.4V4.9"/><path d="M11.9 5.6c3.1 1.4 4.4 3.4 5 6.2"/></svg><span>틱톡</span></a></div><div class="side-links-group" data-idx="6"><a class="side-link" href="https://www.youtube.com/watch?v=VyKb0WWl6k8" aria-label="유튜브"><svg class="side-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="4.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M10 9.1 L16.2 12 L10 14.9 Z" fill="currentColor"/></svg><span>유튜브</span></a><a class="side-link" href="https://www.instagram.com/explore/tags/%EC%95%99%ED%83%88%EC%B1%8C%EB%A6%B0%EC%A7%80/" aria-label="인스타"><svg class="side-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5.5" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="12" cy="12" r="4.1" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="17.3" cy="6.8" r="1.35" fill="currentColor"/></svg><span>인스타</span></a><a class="side-link" href="https://www.tiktok.com/tag/%EC%95%99%ED%83%88%EC%B1%8C%EB%A6%B0%EC%A7%80" aria-label="틱톡"><svg class="side-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="17.4" r="2.9"/><path d="M11.9 17.4V4.9"/><path d="M11.9 5.6c3.1 1.4 4.4 3.4 5 6.2"/></svg><span>틱톡</span></a></div><div class="side-links-group" data-idx="7"><a class="side-link" href="https://www.youtube.com/watch?v=xC8qdrj3Pjk" aria-label="유튜브"><svg class="side-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="4.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M10 9.1 L16.2 12 L10 14.9 Z" fill="currentColor"/></svg><span>유튜브</span></a><a class="side-link" href="https://www.instagram.com/explore/tags/%EA%BF%88%EA%BE%B8%EB%8D%98%EC%96%B4%EB%A5%B8%EC%9D%B4%EB%90%98%EC%97%88%EB%82%98%EC%9A%94/" aria-label="인스타"><svg class="side-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5.5" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="12" cy="12" r="4.1" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="17.3" cy="6.8" r="1.35" fill="currentColor"/></svg><span>인스타</span></a><a class="side-link" href="https://www.tiktok.com/tag/%EA%BF%88%EA%BE%B8%EB%8D%98%EC%96%B4%EB%A5%B8%EC%9D%B4%EB%90%98%EC%97%88%EB%82%98%EC%9A%94" aria-label="틱톡"><svg class="side-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="17.4" r="2.9"/><path d="M11.9 17.4V4.9"/><path d="M11.9 5.6c3.1 1.4 4.4 3.4 5 6.2"/></svg><span>틱톡</span></a></div><div class="side-links-group" data-idx="8"><a class="side-link" href="https://www.youtube.com/watch?v=pDFKv81BxFU" aria-label="유튜브"><svg class="side-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="4.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M10 9.1 L16.2 12 L10 14.9 Z" fill="currentColor"/></svg><span>유튜브</span></a><a class="side-link" href="https://www.instagram.com/explore/tags/%EC%8A%A4%ED%8C%8C%EC%9D%B4%EB%8D%94%EB%A7%A8/" aria-label="인스타"><svg class="side-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5.5" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="12" cy="12" r="4.1" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="17.3" cy="6.8" r="1.35" fill="currentColor"/></svg><span>인스타</span></a><a class="side-link" href="https://www.tiktok.com/tag/beyondthespiderverse" aria-label="틱톡"><svg class="side-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="17.4" r="2.9"/><path d="M11.9 17.4V4.9"/><path d="M11.9 5.6c3.1 1.4 4.4 3.4 5 6.2"/></svg><span>틱톡</span></a></div><div class="side-links-group" data-idx="9"><a class="side-link" href="https://www.youtube.com/watch?v=PlR9kLLr0IA" aria-label="유튜브"><svg class="side-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="4.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M10 9.1 L16.2 12 L10 14.9 Z" fill="currentColor"/></svg><span>유튜브</span></a><a class="side-link" href="https://www.instagram.com/explore/tags/%EC%9D%B4%EB%AC%B4%EC%A7%84/" aria-label="인스타"><svg class="side-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5.5" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="12" cy="12" r="4.1" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="17.3" cy="6.8" r="1.35" fill="currentColor"/></svg><span>인스타</span></a><a class="side-link" href="https://www.tiktok.com/tag/%EC%9D%B4%EB%AC%B4%EC%A7%84%ED%8C%8C%EC%8A%A4%ED%85%94" aria-label="틱톡"><svg class="side-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="17.4" r="2.9"/><path d="M11.9 17.4V4.9"/><path d="M11.9 5.6c3.1 1.4 4.4 3.4 5 6.2"/></svg><span>틱톡</span></a></div></div>
+      </div>
+
+      <div class="translator-box">
+        <div class="translator-label">💬 한 줄 번역기</div>
+        <p class="translator-text" id="trendDesc">&quot;미안, 이제 곧 갈게&quot;를 과일 &#x27;곶감&#x27;으로 바꾼 말장난 춤이에요. 엔믹스부터 서울시·병원 계정까지 다 따라 찍으면서 이번 주 숏폼을 점령 중!</p>
+      </div>
+  </div>
+
+  <div class="sheet" id="overviewSheet">
+    <div class="sheet-grip"></div>
+    <div class="sheet-head">
+      <h2 class="sheet-title">전체보기<br><span class="sheet-sub">이번 주 밈 10 · 신조어 30 · 6개월 주간 순위</span></h2>
+      <button class="pill-btn" id="btnCloseSheet" type="button">닫기</button>
+    </div>
+
+    <div class="ov-tabs" id="ovTabs">
+      <button class="ov-tab active" type="button" data-tab="meme">
+        <span class="ov-tab-main">🔥 이번 주 밈</span>
+        <span class="ov-tab-sub">(10)</span>
+      </button>
+      <button class="ov-tab" type="button" data-tab="word">
+        <span class="ov-tab-main">💬 신조어 30</span>
+        <span class="ov-tab-sub">뜻 · 예문</span>
+      </button>
+      <button class="ov-tab" type="button" data-tab="archive">
+        <span class="ov-tab-main">📅 주간 순위</span>
+        <span class="ov-tab-sub">6개월</span>
+      </button>
+    </div>
+
+    <div class="ov-panel active" id="panelMeme">
+      <div class="meme-list" id="memeList"><div class="meme-card current" data-idx="0"><button class="meme-row" type="button" data-idx="0" title="곶감 챌린지"><span class="meme-rank">01</span><img class="meme-thumb" src="img_01.jpg" alt="" loading="lazy"><span class="meme-body"><span class="meme-name">곶감 챌린지</span><span class="meme-sub">미안, 이제 곶감 (곧 갈게)</span></span></button><div class="meme-links"><a class="meme-link yt" href="https://www.youtube.com/shorts/wk_KNLjprSg">▶ 유튜브</a><a class="meme-link ig" href="https://www.instagram.com/explore/tags/%EA%B3%B6%EA%B0%90%EC%B1%8C%EB%A6%B0%EC%A7%80/">📷 인스타</a><a class="meme-link tt" href="https://www.tiktok.com/tag/%EA%B3%B6%EA%B0%90%EC%B1%8C%EB%A6%B0%EC%A7%80">♪ 틱톡</a></div></div><div class="meme-card" data-idx="1"><button class="meme-row" type="button" data-idx="1" title="줴줴이야"><span class="meme-rank">02</span><img class="meme-thumb" src="img_02.jpg" alt="" loading="lazy"><span class="meme-body"><span class="meme-name">줴줴이야</span><span class="meme-sub">게임 인사 &#x27;GG&#x27;가 길어진 말</span></span></button><div class="meme-links"><a class="meme-link yt" href="https://www.youtube.com/shorts/RsLSUNKcpYg">▶ 유튜브</a><a class="meme-link ig" href="https://www.instagram.com/explore/tags/%EC%A4%B4%EC%A4%B4%EC%9D%B4%EC%95%BC/">📷 인스타</a><a class="meme-link tt" href="https://www.tiktok.com/tag/%EC%A4%B4%EC%A4%B4%EC%9D%B4%EC%95%BC">♪ 틱톡</a></div></div><div class="meme-card" data-idx="2"><button class="meme-row" type="button" data-idx="2" title="루드 챌린지"><span class="meme-rank">03</span><img class="meme-thumb" src="img_03.jpg" alt="" loading="lazy"><span class="meme-body"><span class="meme-name">루드 챌린지</span><span class="meme-sub">시상식에서 표정 연기하다 엇갈림</span></span></button><div class="meme-links"><a class="meme-link yt" href="https://www.youtube.com/shorts/s_izaxGlHQA">▶ 유튜브</a><a class="meme-link ig" href="https://www.instagram.com/explore/tags/%EB%A3%A8%EB%93%9C%EC%B1%8C%EB%A6%B0%EC%A7%80/">📷 인스타</a><a class="meme-link tt" href="https://www.tiktok.com/tag/%EB%A3%A8%EB%93%9C%EC%B1%8C%EB%A6%B0%EC%A7%80">♪ 틱톡</a></div></div><div class="meme-card" data-idx="3"><button class="meme-row" type="button" data-idx="3" title="연애의 조건 역주행"><span class="meme-rank">04</span><img class="meme-thumb" src="img_04.jpg" alt="" loading="lazy"><span class="meme-body"><span class="meme-name">연애의 조건 역주행</span><span class="meme-sub">2013년 곡이 13년 만에 다시</span></span></button><div class="meme-links"><a class="meme-link yt" href="https://www.youtube.com/watch?v=o6KvKuSviA0">▶ 유튜브</a><a class="meme-link ig" href="https://www.instagram.com/explore/tags/%EC%97%B0%EC%95%A0%EC%9D%98%EC%A1%B0%EA%B1%B4/">📷 인스타</a><a class="meme-link tt" href="https://www.tiktok.com/tag/%EC%97%B0%EC%95%A0%EC%9D%98%EC%A1%B0%EA%B1%B4">♪ 틱톡</a></div></div><div class="meme-card" data-idx="4"><button class="meme-row" type="button" data-idx="4" title="제이슨의 사과 두 개"><span class="meme-rank">05</span><img class="meme-thumb" src="img_05.jpg" alt="" loading="lazy"><span class="meme-body"><span class="meme-name">제이슨의 사과 두 개</span><span class="meme-sub">&quot;When you got two apples&quot;</span></span></button><div class="meme-links"><a class="meme-link yt" href="https://www.youtube.com/shorts/dRLZTsWGq1k">▶ 유튜브</a><a class="meme-link ig" href="https://www.instagram.com/explore/tags/2apples/">📷 인스타</a><a class="meme-link tt" href="https://www.tiktok.com/tag/2apples">♪ 틱톡</a></div></div><div class="meme-card" data-idx="5"><button class="meme-row" type="button" data-idx="5" title="허스 허스 허스"><span class="meme-rank">06</span><img class="meme-thumb" src="img_06.jpg" alt="" loading="lazy"><span class="meme-body"><span class="meme-name">허스 허스 허스</span><span class="meme-sub">평범한 일이 혹독한 훈련으로</span></span></button><div class="meme-links"><a class="meme-link yt" href="https://www.youtube.com/watch?v=OTLSN4748vE">▶ 유튜브</a><a class="meme-link ig" href="https://www.instagram.com/explore/tags/husshusshuss/">📷 인스타</a><a class="meme-link tt" href="https://www.tiktok.com/tag/husshuss">♪ 틱톡</a></div></div><div class="meme-card" data-idx="6"><button class="meme-row" type="button" data-idx="6" title="앙탈 챌린지"><span class="meme-rank">07</span><img class="meme-thumb" src="img_07.jpg" alt="" loading="lazy"><span class="meme-body"><span class="meme-name">앙탈 챌린지</span><span class="meme-sub">8박자 어깨춤, 3초면 끝</span></span></button><div class="meme-links"><a class="meme-link yt" href="https://www.youtube.com/watch?v=VyKb0WWl6k8">▶ 유튜브</a><a class="meme-link ig" href="https://www.instagram.com/explore/tags/%EC%95%99%ED%83%88%EC%B1%8C%EB%A6%B0%EC%A7%80/">📷 인스타</a><a class="meme-link tt" href="https://www.tiktok.com/tag/%EC%95%99%ED%83%88%EC%B1%8C%EB%A6%B0%EC%A7%80">♪ 틱톡</a></div></div><div class="meme-card" data-idx="7"><button class="meme-row" type="button" data-idx="7" title="꿈꾸던 어른이 되었나요?"><span class="meme-rank">08</span><img class="meme-thumb" src="img_08.jpg" alt="" loading="lazy"><span class="meme-body"><span class="meme-name">꿈꾸던 어른이 되었나요?</span><span class="meme-sub">AI 보컬 곡이 차트 1위</span></span></button><div class="meme-links"><a class="meme-link yt" href="https://www.youtube.com/watch?v=xC8qdrj3Pjk">▶ 유튜브</a><a class="meme-link ig" href="https://www.instagram.com/explore/tags/%EA%BF%88%EA%BE%B8%EB%8D%98%EC%96%B4%EB%A5%B8%EC%9D%B4%EB%90%98%EC%97%88%EB%82%98%EC%9A%94/">📷 인스타</a><a class="meme-link tt" href="https://www.tiktok.com/tag/%EA%BF%88%EA%BE%B8%EB%8D%98%EC%96%B4%EB%A5%B8%EC%9D%B4%EB%90%98%EC%97%88%EB%82%98%EC%9A%94">♪ 틱톡</a></div></div><div class="meme-card" data-idx="8"><button class="meme-row" type="button" data-idx="8" title="스파이더맨: 비욘드 더 유니버스"><span class="meme-rank">09</span><img class="meme-thumb" src="img_09.jpg" alt="" loading="lazy"><span class="meme-body"><span class="meme-name">스파이더맨: 비욘드 더 유니버스</span><span class="meme-sub">예고편 하나로 분석 영상까지</span></span></button><div class="meme-links"><a class="meme-link yt" href="https://www.youtube.com/watch?v=pDFKv81BxFU">▶ 유튜브</a><a class="meme-link ig" href="https://www.instagram.com/explore/tags/%EC%8A%A4%ED%8C%8C%EC%9D%B4%EB%8D%94%EB%A7%A8/">📷 인스타</a><a class="meme-link tt" href="https://www.tiktok.com/tag/beyondthespiderverse">♪ 틱톡</a></div></div><div class="meme-card" data-idx="9"><button class="meme-row" type="button" data-idx="9" title="이무진 &#x27;파스텔&#x27;"><span class="meme-rank">10</span><img class="meme-thumb" src="img_10.jpg" alt="" loading="lazy"><span class="meme-body"><span class="meme-name">이무진 &#x27;파스텔&#x27;</span><span class="meme-sub">이틀 연속 급상승 1위</span></span></button><div class="meme-links"><a class="meme-link yt" href="https://www.youtube.com/watch?v=PlR9kLLr0IA">▶ 유튜브</a><a class="meme-link ig" href="https://www.instagram.com/explore/tags/%EC%9D%B4%EB%AC%B4%EC%A7%84/">📷 인스타</a><a class="meme-link tt" href="https://www.tiktok.com/tag/%EC%9D%B4%EB%AC%B4%EC%A7%84%ED%8C%8C%EC%8A%A4%ED%85%94">♪ 틱톡</a></div></div></div>
+      <div class="ov-hint">카드를 누르면 그 밈 페이지로 · 아래 버튼은 해당 사이트로 바로 열려요</div>
+    </div>
+
+    <div class="ov-panel" id="panelWord">
+      <div class="word-top">
+        <div class="word-top-title">요즘 SNS에서 <span>실제로 쓰는</span> 신조어</div>
+        <div class="word-top-cnt">30 WORDS</div>
+      </div>
+      <div class="ov-hint" style="text-align:left;padding-left:2px;">최근 유행순(2026.12 → 2024)으로 30개 전부 펼쳐 뒀어요 · 좌우로 넘기면 탭이 바뀝니다</div>
+      <div class="wd-list" id="wordList"><article class="wd-item"><div class="wd-top"><span class="wd-idx">01</span><h3 class="wd-w">오디세이</h3><span class="wd-when">2026.11~12 유행</span></div><p class="wd-desc">&#x27;오늘 디저트 세 개 이상 먹음&#x27;의 줄임말(오·디·세·이). 2026년 11월 유병재 &#x27;웃으면 안 되는 아일릿 팬미팅&#x27;에서 초등학생이 소개해 터졌고, 12월 6일 SBS &#x27;런닝맨&#x27; 신조어 퀴즈에도 나와 화제가 됐어요.</p><p class="wd-ex"><b>예문</b> · 케이크에 쿠키에 아이스크림까지, 오늘 오디세이 달성했네.</p></article><article class="wd-item"><div class="wd-top"><span class="wd-idx">02</span><h3 class="wd-w">빼난지원금</h3><span class="wd-when">2026.11 유행</span></div><p class="wd-desc">&#x27;빼빼로&#x27;와 &#x27;재난지원금&#x27;을 합친 말장난. 빼빼로데이에 빼빼로를 하나도 받지 못한 사람에게 나눠 주는 빼빼로를 뜻해요.</p><p class="wd-ex"><b>예문</b> · 빼난지원금 명단에 나도 넣어줘.</p></article><article class="wd-item"><div class="wd-top"><span class="wd-idx">03</span><h3 class="wd-w">회크닉</h3><span class="wd-when">2026.10 유행</span></div><p class="wd-desc">&#x27;회&#x27;와 &#x27;피크닉&#x27;을 합친 말. 수산시장에서 포장한 회를 한강 같은 야외에서 먹는 나들이를 뜻해요.</p><p class="wd-ex"><b>예문</b> · 주말엔 노들섬에서 회크닉 어때?</p></article><article class="wd-item"><div class="wd-top"><span class="wd-idx">04</span><h3 class="wd-w">야르</h3><span class="wd-when">2026.09 유행</span></div><p class="wd-desc">기분이 좋거나 신날 때 외치는 감탄사. &#x27;앗싸&#x27;, &#x27;나이스&#x27;와 비슷하고, &#x27;야르하다&#x27;처럼 멋지다는 뜻의 형용사로도 써요.</p><p class="wd-ex"><b>예문</b> · 드디어 퇴근이다, 야르!</p></article><article class="wd-item"><div class="wd-top"><span class="wd-idx">05</span><h3 class="wd-w">투컷적 사고</h3><span class="wd-when">2026.09 유행</span></div><p class="wd-desc">할 일은 미루고 남 탓을 하며 권력만 즐기는 태도. &#x27;원영적 사고&#x27;의 정반대편에 있는 말이에요.</p><p class="wd-ex"><b>예문</b> · 회의에서 또 투컷적 사고 나왔네.</p></article><article class="wd-item"><div class="wd-top"><span class="wd-idx">06</span><h3 class="wd-w">100드립</h3><span class="wd-when">2026.09 유행</span></div><p class="wd-desc">사람이 엄청 많거나 규모가 클 때 일부러 기준을 100으로 잡아 &#x27;100명 넘겠지?&#x27;처럼 말해 상대를 어이없게 만드는 말장난이에요.</p><p class="wd-ex"><b>예문</b> · 여기 100명은 넘겠지? (실제로는 12명)</p></article><article class="wd-item"><div class="wd-top"><span class="wd-idx">07</span><h3 class="wd-w">장투교</h3><span class="wd-when">2026.08 유행</span></div><p class="wd-desc">&#x27;장기 투자&#x27;를 믿는 가상의 종교. 한 개그맨이 부캐 &#x27;전도사&#x27;로 주식 하락장에 기도회를 여는 영상에서 나왔어요.</p><p class="wd-ex"><b>예문</b> · 오늘도 장투교 신자로서 기도 중.</p></article><article class="wd-item"><div class="wd-top"><span class="wd-idx">08</span><h3 class="wd-w">책없쾌</h3><span class="wd-when">2026.07 유행</span></div><p class="wd-desc">&#x27;책임 없는 쾌락&#x27;의 줄임말. 내가 책임질 일은 없이 즐거움만 누리는 상황을 말해요. 2026년 여름 야구 팬들 사이에서 응원 팀 없이 편하게 경기 보는 걸 두고 특히 많이 썼어요.</p><p class="wd-ex"><b>예문</b> · 오늘은 응원 팀 없으니 책없쾌 직관!</p></article><article class="wd-item"><div class="wd-top"><span class="wd-idx">09</span><h3 class="wd-w">동엽이</h3><span class="wd-when">2026.07 유행</span></div><p class="wd-desc">방송인 이름처럼 들리지만, 메뉴를 고를 때마다 동대문엽기떡볶이를 선택하는 사람을 가리키는 별명이에요.</p><p class="wd-ex"><b>예문</b> · 또 엽떡? 너 완전 동엽이네.</p></article><article class="wd-item"><div class="wd-top"><span class="wd-idx">10</span><h3 class="wd-w">기대컨</h3><span class="wd-when">2026.06 유행</span></div><p class="wd-desc">&#x27;기대 컨트롤&#x27;의 줄임말. 나중에 실망하지 않으려고 기대치를 일부러 낮춰 두는 일이에요.</p><p class="wd-ex"><b>예문</b> · 기대컨 하고 갔는데 생각보다 괜찮더라.</p></article><article class="wd-item"><div class="wd-top"><span class="wd-idx">11</span><h3 class="wd-w">늙크크</h3><span class="wd-when">2026.05 유행</span></div><p class="wd-desc">영크크의 반대말. 유행을 못 따라가는 올드한 감각이나 그런 자신을 자조할 때 써요. &#x27;늘크크&#x27;, &#x27;올크크&#x27;로도 변형돼요.</p><p class="wd-ex"><b>예문</b> · 그 밈은 이제 늙크크야.</p></article><article class="wd-item"><div class="wd-top"><span class="wd-idx">12</span><h3 class="wd-w">아자스</h3><span class="wd-when">2026.05 유행</span></div><p class="wd-desc">일본어 &#x27;아리가토 고자이마스&#x27;를 줄인 말. 고마울 때 가볍게 쓰는 인사예요.</p><p class="wd-ex"><b>예문</b> · 도와줘서 아자스!</p></article><article class="wd-item"><div class="wd-top"><span class="wd-idx">13</span><h3 class="wd-w">천연위고비</h3><span class="wd-when">2026.05 유행</span></div><p class="wd-desc">비만 치료제 &#x27;위고비&#x27;에 &#x27;천연&#x27;을 붙인 말장난. 먹으면 오래 배부르다고 알려진 음식, 나아가 그냥 맛있는 음식에도 장난스럽게 붙여요.</p><p class="wd-ex"><b>예문</b> · 이 죽은 천연위고비야, 한 그릇이면 배불러.</p></article><article class="wd-item"><div class="wd-top"><span class="wd-idx">14</span><h3 class="wd-w">영크크</h3><span class="wd-when">2026.03 유행</span></div><p class="wd-desc">코르티스(CORTIS)의 팀 소개말이자 곡 &#x27;YOUNGCREATORCREW&#x27;의 줄임말. 나이와 상관없이 젊고 트렌디한 감각을 가진 사람이나 분위기에 붙여요.</p><p class="wd-ex"><b>예문</b> · 카페 분위기가 완전 영크크하다.</p></article><article class="wd-item"><div class="wd-top"><span class="wd-idx">15</span><h3 class="wd-w">냐냐냥</h3><span class="wd-when">2026.03 유행</span></div><p class="wd-desc">뒷이야기가 궁금할 때, 또는 기쁘거나 귀여운 것을 봤을 때 외치는 감탄사 같은 말. &#x27;뒷이야기가 궁금하면 냐냐냥!!!을 입력하라&#x27;는 메신저 대화에서 나왔어요.</p><p class="wd-ex"><b>예문</b> · 그 영상 결말 냐냐냥!</p></article><article class="wd-item"><div class="wd-top"><span class="wd-idx">16</span><h3 class="wd-w">동결건조</h3><span class="wd-when">2026.02 유행</span></div><p class="wd-desc">너무 귀엽고 소중해서 지금 모습 그대로 오래 보관하고 싶다는 마음을 과장해서 표현하는 밈. &#x27;엄마를 동결건조하고 싶다&#x27;처럼 써요.</p><p class="wd-ex"><b>예문</b> · 오늘 우리 강아지 동결건조하고 싶다.</p></article><article class="wd-item"><div class="wd-top"><span class="wd-idx">17</span><h3 class="wd-w">젬민이</h3><span class="wd-when">2026.01 유행</span></div><p class="wd-desc">&#x27;제미나이(Gemini)&#x27;와 &#x27;잼민이&#x27;를 합친 말. 메뉴 고르기부터 여행 계획까지 AI에게 묻고 그대로 따르는 사람을 가리켜요.</p><p class="wd-ex"><b>예문</b> · 오늘 뭐 먹을지도 AI한테 물어보는 나는 완전 젬민이.</p></article><article class="wd-item"><div class="wd-top"><span class="wd-idx">18</span><h3 class="wd-w">난리자베스</h3><span class="wd-when">2026.01 유행</span></div><p class="wd-desc">&#x27;난리&#x27;에 &#x27;엘리자베스&#x27;의 소리를 붙인 말. 좋은 쪽이든 나쁜 쪽이든 정신없이 난리가 난 상황을 가리켜요. 너무 좋아서 난리 났다는 칭찬에도 써요.</p><p class="wd-ex"><b>예문</b> · 티켓팅 성공해서 단톡방 난리자베스 났어.</p></article><article class="wd-item"><div class="wd-top"><span class="wd-idx">19</span><h3 class="wd-w">할렐야루</h3><span class="wd-when">2026.01 유행</span></div><p class="wd-desc">&#x27;할렐루야&#x27;의 글자 순서를 바꾼 감탄사. 기분이 매우 좋거나 신날 때 써요.</p><p class="wd-ex"><b>예문</b> · 휴가다, 할렐야루!</p></article><article class="wd-item"><div class="wd-top"><span class="wd-idx">20</span><h3 class="wd-w">커터칼퇴사</h3><span class="wd-when">2026.01 유행</span></div><p class="wd-desc">&#x27;커터칼&#x27;처럼 예리하게, 눈치 보며 최대한 일찍 퇴근하는 걸 뜻해요. 정시 퇴근보다 한발 빠른 퇴근이 포인트예요.</p><p class="wd-ex"><b>예문</b> · 오늘은 커터칼퇴사 성공.</p></article><article class="wd-item"><div class="wd-top"><span class="wd-idx">21</span><h3 class="wd-w">볼꾸</h3><span class="wd-when">2026.01 유행</span></div><p class="wd-desc">&#x27;볼펜 꾸미기&#x27;의 줄임말. 다꾸·백꾸를 잇는 꾸미기 트렌드예요.</p><p class="wd-ex"><b>예문</b> · 새 볼꾸 템 샀어, 완전 느좋.</p></article><article class="wd-item"><div class="wd-top"><span class="wd-idx">22</span><h3 class="wd-w">엠비스찬</h3><span class="wd-when">2026.01 유행</span></div><p class="wd-desc">MBTI와 &#x27;크리스천&#x27;을 합친 말. MBTI를 지나치게 믿어 처음 만난 사람까지 네 글자로 판단하는 사람을 풍자해요.</p><p class="wd-ex"><b>예문</b> · 소개팅 첫마디가 MBTI면 엠비스찬 확정.</p></article><article class="wd-item"><div class="wd-top"><span class="wd-idx">23</span><h3 class="wd-w">두쫀쿠</h3><span class="wd-when">2025.12 유행</span></div><p class="wd-desc">&#x27;두바이 쫀득 쿠키&#x27;의 줄임말. 볶은 카다이프와 피스타치오 크림을 마시멜로 반죽으로 감싼 디저트로, 2025년 말 오픈런과 품절이 이어질 만큼 유행했어요.</p><p class="wd-ex"><b>예문</b> · 두쫀쿠 하나 사려고 한 시간 줄 섰어.</p></article><article class="wd-item"><div class="wd-top"><span class="wd-idx">24</span><h3 class="wd-w">밤티</h3><span class="wd-when">2025.10 유행</span></div><p class="wd-desc">못생기거나 촌스럽고 별로라는 뜻. 아바타 꾸미기 게임에서 한 유저의 닉네임이 외모 놀림을 받은 캡처에서 퍼졌어요. 사람 외모에 직접 쓰면 기분 나쁜 말이 되니 조심!</p><p class="wd-ex"><b>예문</b> · 이거 조합이 좀 밤티 나는데?</p></article><article class="wd-item"><div class="wd-top"><span class="wd-idx">25</span><h3 class="wd-w">막나귀</h3><span class="wd-when">2025.06 유행</span></div><p class="wd-desc">&#x27;막상 나가려니 귀찮다&#x27;를 줄인 말. 약속은 잡아 놨는데 옷 다 입고 현관에 서면 갑자기 마음이 접히는 그 순간이에요.</p><p class="wd-ex"><b>예문</b> · 옷 다 입었는데 막나귀 와서 그냥 눕는다.</p></article><article class="wd-item"><div class="wd-top"><span class="wd-idx">26</span><h3 class="wd-w">딸깍</h3><span class="wd-when">2025.06~ 유행</span></div><p class="wd-desc">마우스를 한 번 누르는 소리에서 나온 말. 생성형 AI에 지시만 넣어 글·그림·영상 같은 결과물을 손쉽게 뽑아내는 일, 또는 그렇게 만든 결과물을 가리켜요.</p><p class="wd-ex"><b>예문</b> · 이 영상 딸깍 한 번으로 만들었어.</p></article><article class="wd-item"><div class="wd-top"><span class="wd-idx">27</span><h3 class="wd-w">감다살</h3><span class="wd-when">2025.03 유행</span></div><p class="wd-desc">&#x27;감이 살아있다&#x27;를 줄인 말. 센스 있는 선택이나 기대보다 좋은 결과가 나왔을 때 칭찬으로 써요. 기업 SNS 댓글에 &#x27;담당자 감다살&#x27;이 붙을 만큼 퍼졌어요.</p><p class="wd-ex"><b>예문</b> · 와, 이 선택은 진짜 감다살!</p></article><article class="wd-item"><div class="wd-top"><span class="wd-idx">28</span><h3 class="wd-w">감다뒤</h3><span class="wd-when">2025.03 유행</span></div><p class="wd-desc">감다살의 반대말. 감각이 부족하거나 분위기를 읽지 못했을 때 장난스럽게 써요.</p><p class="wd-ex"><b>예문</b> · 그 선택은 좀 감다뒤인데?</p></article><article class="wd-item"><div class="wd-top"><span class="wd-idx">29</span><h3 class="wd-w">테무인간</h3><span class="wd-when">2025.02 유행</span></div><p class="wd-desc">코미디언 문상훈이 만든 말로, 바쁘고 열심히는 하는데 결과물의 완성도가 아쉬운 사람을 뜻해요. 저가 쇼핑 플랫폼 이미지를 빌린 밈에서 시작했어요.</p><p class="wd-ex"><b>예문</b> · 보고서는 거창한데 내용이 비어서 테무인간 소리 들었어.</p></article><article class="wd-item"><div class="wd-top"><span class="wd-idx">30</span><h3 class="wd-w">느좋</h3><span class="wd-when">2024.08 유행</span></div><p class="wd-desc">&#x27;느낌 좋다&#x27;를 줄인 말. 말로 설명하긴 어려운데 분위기나 결과가 마음에 들 때 써요. 카페 조명, 사진 톤처럼 감각적인 것에 주로 붙여요.</p><p class="wd-ex"><b>예문</b> · 여기 카페 조명 완전 느좋이네.</p></article></div>
+    </div>
+
+    <div class="ov-panel" id="panelArchive">
+      <div class="arch-note">📚 <b>6개월치 주간 순위</b> 아카이브. 2026년 7월부터 이번 주까지 그 주에 뜨거웠던 <b>밈과 유행</b>만 모아 뒀어요. (신조어는 💬 신조어 30 탭에)</div>
+      <div class="chip-row" id="archChips"><button class="chip active" type="button" data-arch="0">12월 2주 ★</button><button class="chip" type="button" data-arch="1">12월 1주</button><button class="chip" type="button" data-arch="2">11월</button><button class="chip" type="button" data-arch="3">10월</button><button class="chip" type="button" data-arch="4">9월</button><button class="chip" type="button" data-arch="5">8월</button><button class="chip" type="button" data-arch="6">7월</button></div>
+      <div class="arch-period-block active" data-arch="0"><div class="arch-head"><div class="arch-period">12월 2주</div><div class="arch-range">12.7 ~ 12.13</div></div><div class="arch-tagline">이번 주 · 실시간 밈 10</div><div class="arch-list"><div class="arch-live-hint">이번 주 메인 스토리 10개와 그대로 연결돼 있어요. 카드를 누르면 그 페이지로, 아래 버튼은 해당 사이트로 바로 열립니다.</div><div class="wk-live-card"><button class="wk-live" type="button" data-idx="0"><span class="wk-kind meme">밈</span><span class="wk-live-body"><span class="wk-name">01 곶감 챌린지</span><span class="wk-sub">미안, 이제 곶감 (곧 갈게)</span></span><span class="wk-arrow">›</span></button><div class="wk-links"><a class="wk-link yt" href="https://www.youtube.com/shorts/wk_KNLjprSg">▶ 유튜브</a><a class="wk-link ig" href="https://www.instagram.com/explore/tags/%EA%B3%B6%EA%B0%90%EC%B1%8C%EB%A6%B0%EC%A7%80/">📷 인스타</a><a class="wk-link tt" href="https://www.tiktok.com/tag/%EA%B3%B6%EA%B0%90%EC%B1%8C%EB%A6%B0%EC%A7%80">♪ 틱톡</a></div></div><div class="wk-live-card"><button class="wk-live" type="button" data-idx="1"><span class="wk-kind meme">밈</span><span class="wk-live-body"><span class="wk-name">02 줴줴이야</span><span class="wk-sub">게임 인사 &#x27;GG&#x27;가 길어진 말</span></span><span class="wk-arrow">›</span></button><div class="wk-links"><a class="wk-link yt" href="https://www.youtube.com/shorts/RsLSUNKcpYg">▶ 유튜브</a><a class="wk-link ig" href="https://www.instagram.com/explore/tags/%EC%A4%B4%EC%A4%B4%EC%9D%B4%EC%95%BC/">📷 인스타</a><a class="wk-link tt" href="https://www.tiktok.com/tag/%EC%A4%B4%EC%A4%B4%EC%9D%B4%EC%95%BC">♪ 틱톡</a></div></div><div class="wk-live-card"><button class="wk-live" type="button" data-idx="2"><span class="wk-kind meme">밈</span><span class="wk-live-body"><span class="wk-name">03 루드 챌린지</span><span class="wk-sub">시상식에서 표정 연기하다 엇갈림</span></span><span class="wk-arrow">›</span></button><div class="wk-links"><a class="wk-link yt" href="https://www.youtube.com/shorts/s_izaxGlHQA">▶ 유튜브</a><a class="wk-link ig" href="https://www.instagram.com/explore/tags/%EB%A3%A8%EB%93%9C%EC%B1%8C%EB%A6%B0%EC%A7%80/">📷 인스타</a><a class="wk-link tt" href="https://www.tiktok.com/tag/%EB%A3%A8%EB%93%9C%EC%B1%8C%EB%A6%B0%EC%A7%80">♪ 틱톡</a></div></div><div class="wk-live-card"><button class="wk-live" type="button" data-idx="3"><span class="wk-kind meme">밈</span><span class="wk-live-body"><span class="wk-name">04 연애의 조건 역주행</span><span class="wk-sub">2013년 곡이 13년 만에 다시</span></span><span class="wk-arrow">›</span></button><div class="wk-links"><a class="wk-link yt" href="https://www.youtube.com/watch?v=o6KvKuSviA0">▶ 유튜브</a><a class="wk-link ig" href="https://www.instagram.com/explore/tags/%EC%97%B0%EC%95%A0%EC%9D%98%EC%A1%B0%EA%B1%B4/">📷 인스타</a><a class="wk-link tt" href="https://www.tiktok.com/tag/%EC%97%B0%EC%95%A0%EC%9D%98%EC%A1%B0%EA%B1%B4">♪ 틱톡</a></div></div><div class="wk-live-card"><button class="wk-live" type="button" data-idx="4"><span class="wk-kind meme">밈</span><span class="wk-live-body"><span class="wk-name">05 제이슨의 사과 두 개</span><span class="wk-sub">&quot;When you got two apples&quot;</span></span><span class="wk-arrow">›</span></button><div class="wk-links"><a class="wk-link yt" href="https://www.youtube.com/shorts/dRLZTsWGq1k">▶ 유튜브</a><a class="wk-link ig" href="https://www.instagram.com/explore/tags/2apples/">📷 인스타</a><a class="wk-link tt" href="https://www.tiktok.com/tag/2apples">♪ 틱톡</a></div></div><div class="wk-live-card"><button class="wk-live" type="button" data-idx="5"><span class="wk-kind meme">밈</span><span class="wk-live-body"><span class="wk-name">06 허스 허스 허스</span><span class="wk-sub">평범한 일이 혹독한 훈련으로</span></span><span class="wk-arrow">›</span></button><div class="wk-links"><a class="wk-link yt" href="https://www.youtube.com/watch?v=OTLSN4748vE">▶ 유튜브</a><a class="wk-link ig" href="https://www.instagram.com/explore/tags/husshusshuss/">📷 인스타</a><a class="wk-link tt" href="https://www.tiktok.com/tag/husshuss">♪ 틱톡</a></div></div><div class="wk-live-card"><button class="wk-live" type="button" data-idx="6"><span class="wk-kind meme">밈</span><span class="wk-live-body"><span class="wk-name">07 앙탈 챌린지</span><span class="wk-sub">8박자 어깨춤, 3초면 끝</span></span><span class="wk-arrow">›</span></button><div class="wk-links"><a class="wk-link yt" href="https://www.youtube.com/watch?v=VyKb0WWl6k8">▶ 유튜브</a><a class="wk-link ig" href="https://www.instagram.com/explore/tags/%EC%95%99%ED%83%88%EC%B1%8C%EB%A6%B0%EC%A7%80/">📷 인스타</a><a class="wk-link tt" href="https://www.tiktok.com/tag/%EC%95%99%ED%83%88%EC%B1%8C%EB%A6%B0%EC%A7%80">♪ 틱톡</a></div></div><div class="wk-live-card"><button class="wk-live" type="button" data-idx="7"><span class="wk-kind meme">밈</span><span class="wk-live-body"><span class="wk-name">08 꿈꾸던 어른이 되었나요?</span><span class="wk-sub">AI 보컬 곡이 차트 1위</span></span><span class="wk-arrow">›</span></button><div class="wk-links"><a class="wk-link yt" href="https://www.youtube.com/watch?v=xC8qdrj3Pjk">▶ 유튜브</a><a class="wk-link ig" href="https://www.instagram.com/explore/tags/%EA%BF%88%EA%BE%B8%EB%8D%98%EC%96%B4%EB%A5%B8%EC%9D%B4%EB%90%98%EC%97%88%EB%82%98%EC%9A%94/">📷 인스타</a><a class="wk-link tt" href="https://www.tiktok.com/tag/%EA%BF%88%EA%BE%B8%EB%8D%98%EC%96%B4%EB%A5%B8%EC%9D%B4%EB%90%98%EC%97%88%EB%82%98%EC%9A%94">♪ 틱톡</a></div></div><div class="wk-live-card"><button class="wk-live" type="button" data-idx="8"><span class="wk-kind meme">밈</span><span class="wk-live-body"><span class="wk-name">09 스파이더맨: 비욘드 더 유니버스</span><span class="wk-sub">예고편 하나로 분석 영상까지</span></span><span class="wk-arrow">›</span></button><div class="wk-links"><a class="wk-link yt" href="https://www.youtube.com/watch?v=pDFKv81BxFU">▶ 유튜브</a><a class="wk-link ig" href="https://www.instagram.com/explore/tags/%EC%8A%A4%ED%8C%8C%EC%9D%B4%EB%8D%94%EB%A7%A8/">📷 인스타</a><a class="wk-link tt" href="https://www.tiktok.com/tag/beyondthespiderverse">♪ 틱톡</a></div></div><div class="wk-live-card"><button class="wk-live" type="button" data-idx="9"><span class="wk-kind meme">밈</span><span class="wk-live-body"><span class="wk-name">10 이무진 &#x27;파스텔&#x27;</span><span class="wk-sub">이틀 연속 급상승 1위</span></span><span class="wk-arrow">›</span></button><div class="wk-links"><a class="wk-link yt" href="https://www.youtube.com/watch?v=PlR9kLLr0IA">▶ 유튜브</a><a class="wk-link ig" href="https://www.instagram.com/explore/tags/%EC%9D%B4%EB%AC%B4%EC%A7%84/">📷 인스타</a><a class="wk-link tt" href="https://www.tiktok.com/tag/%EC%9D%B4%EB%AC%B4%EC%A7%84%ED%8C%8C%EC%8A%A4%ED%85%94">♪ 틱톡</a></div></div></div></div><div class="arch-period-block" data-arch="1"><div class="arch-head"><div class="arch-period">12월 1주</div><div class="arch-range">12.1 ~ 12.6</div></div><div class="arch-tagline">연말 결산과 시상식 밈</div><div class="arch-list"><article class="wk-card"><div class="wk-top"><span class="wk-rank">01</span><span class="wk-kind meme">밈</span><span class="wk-name">스포티파이 2026 랩드</span></div><p class="wk-desc">한 해 동안 가장 많이 들은 곡과 아티스트를 공개하는 연말 결산. 올해는 &#x27;랩드 인증&#x27; 릴스가 피드를 채웠어요.</p><div class="wk-links"><a class="wk-link yt single" href="https://www.youtube.com/results?search_query=%EC%8A%A4%ED%8F%AC%ED%8B%B0%ED%8C%8C%EC%9D%B4%202026%20%EB%9E%A9%EB%93%9C">▶ 유튜브에서 더 보기</a></div></article><article class="wk-card"><div class="wk-top"><span class="wk-rank">02</span><span class="wk-kind meme">밈</span><span class="wk-name">니콜 키드먼 챌린지</span></div><p class="wk-desc">아델라의 노래 &#x27;니콜 키드먼&#x27;에 맞춰 짧은 안무를 추는 숏폼 챌린지. 트와이스 지효 버전을 시작으로 국내 아이돌이 잇따라 참여했어요.</p><div class="wk-links"><a class="wk-link yt single" href="https://www.youtube.com/results?search_query=%EB%8B%88%EC%BD%9C%20%ED%82%A4%EB%93%9C%EB%A8%BC%20%EC%B1%8C%EB%A6%B0%EC%A7%80">▶ 유튜브에서 더 보기</a></div></article><article class="wk-card"><div class="wk-top"><span class="wk-rank">03</span><span class="wk-kind meme">밈</span><span class="wk-name">산타에게 사이즈 말하기</span></div><p class="wk-desc">&quot;Dear Santa, I&#x27;m a size…&quot; 사이즈 자리에 콘서트 앞자리·연차 같은 소원을 넣는 연말 밈. 미용실·병원까지 자기 상품을 끼워 넣었어요.</p><div class="wk-links"><a class="wk-link yt single" href="https://www.youtube.com/results?search_query=%EC%82%B0%ED%83%80%EC%97%90%EA%B2%8C%20%EC%82%AC%EC%9D%B4%EC%A6%88%20%EB%A7%90%ED%95%98%EA%B8%B0">▶ 유튜브에서 더 보기</a></div></article><article class="wk-card"><div class="wk-top"><span class="wk-rank">04</span><span class="wk-kind meme">밈</span><span class="wk-name">산타 카리나</span></div><p class="wk-desc">에스파 카리나가 11월 28일 데뷔 6주년 팬미팅에서 산타 콘셉트 의상으로 선보인 무대와 그 패러디·챌린지.</p><div class="wk-links"><a class="wk-link yt single" href="https://www.youtube.com/results?search_query=%EC%82%B0%ED%83%80%20%EC%B9%B4%EB%A6%AC%EB%82%98">▶ 유튜브에서 더 보기</a></div></article><article class="wk-card"><div class="wk-top"><span class="wk-rank">05</span><span class="wk-kind meme">밈</span><span class="wk-name">프리티걸 챌린지</span></div><p class="wk-desc">리센느의 리메이크 싱글 &#x27;Pretty Girl&#x27; 포인트 안무 챌린지. AAA 시상식에서 배우와 가수들이 줄줄이 따라 했어요.</p><div class="wk-links"><a class="wk-link yt single" href="https://www.youtube.com/results?search_query=%ED%94%84%EB%A6%AC%ED%8B%B0%EA%B1%B8%20%EC%B1%8C%EB%A6%B0%EC%A7%80">▶ 유튜브에서 더 보기</a></div></article></div></div><div class="arch-period-block" data-arch="2"><div class="arch-head"><div class="arch-period">11월</div><div class="arch-range">11.1 ~ 11.30</div></div><div class="arch-tagline">떡 오픈런의 달 · 연말 밈 예열</div><div class="arch-list"><article class="wk-card"><div class="wk-top"><span class="wk-rank">01</span><span class="wk-kind trend">유행</span><span class="wk-name">한정선 과일 찹쌀떡</span></div><p class="wk-desc">과일과 요거트를 채운 찹쌀떡 오픈런. 한 알에 6000~7500원인데도 1~2시간 대기가 기본이었어요.</p><div class="wk-links"><a class="wk-link yt single" href="https://www.youtube.com/results?search_query=%ED%95%9C%EC%A0%95%EC%84%A0%20%EA%B3%BC%EC%9D%BC%20%EC%B0%B9%EC%8C%80%EB%96%A1">▶ 유튜브에서 더 보기</a></div></article><article class="wk-card"><div class="wk-top"><span class="wk-rank">02</span><span class="wk-kind trend">유행</span><span class="wk-name">극장판 치이카와</span></div><p class="wk-desc">&#x27;인어 섬의 비밀&#x27; 개봉 후 300만 관객. 하치와레·우사기 팝콘통과 굿즈 오픈런까지 이어졌어요.</p><div class="wk-links"><a class="wk-link yt single" href="https://www.youtube.com/results?search_query=%EA%B7%B9%EC%9E%A5%ED%8C%90%20%EC%B9%98%EC%9D%B4%EC%B9%B4%EC%99%80">▶ 유튜브에서 더 보기</a></div></article><article class="wk-card"><div class="wk-top"><span class="wk-rank">03</span><span class="wk-kind trend">유행</span><span class="wk-name">두바이 쫀득 찹쌀떡</span></div><p class="wk-desc">두쫀쿠 열풍이 떡으로. 편의점에 입고되자마자 동나는 파생 디저트.</p><div class="wk-links"><a class="wk-link yt single" href="https://www.youtube.com/results?search_query=%EB%91%90%EB%B0%94%EC%9D%B4%20%EC%AB%80%EB%93%9D%20%EC%B0%B9%EC%8C%80%EB%96%A1">▶ 유튜브에서 더 보기</a></div></article><article class="wk-card"><div class="wk-top"><span class="wk-rank">04</span><span class="wk-kind meme">밈</span><span class="wk-name">40대 금지 목록 (영포티 밈)</span></div><p class="wk-desc">&quot;40대는 후드티·크록스 입지 마라&quot; 같은 금지 목록 짤. 원래 긍정어였던 &#x27;영포티&#x27;가 젊은 척하는 40대를 비꼬는 말로 바뀌며 번졌어요.</p><div class="wk-links"><a class="wk-link yt single" href="https://www.youtube.com/results?search_query=40%EB%8C%80%20%EA%B8%88%EC%A7%80%20%EB%AA%A9%EB%A1%9D%20%28%EC%98%81%ED%8F%AC%ED%8B%B0%20%EB%B0%88%29">▶ 유튜브에서 더 보기</a></div></article><article class="wk-card"><div class="wk-top"><span class="wk-rank">05</span><span class="wk-kind meme">밈</span><span class="wk-name">○○: 이거지</span></div><p class="wk-desc">아이돌 사진에 &#x27;나: 이거지 / 엄마: 이거지&#x27;처럼 족보를 거슬러 올라가며 동의하는 반응 밈. 끝엔 &#x27;티라노사우루스&#x27;까지 붙어요.</p><div class="wk-links"><a class="wk-link yt single" href="https://www.youtube.com/results?search_query=%E2%97%8B%E2%97%8B%3A%20%EC%9D%B4%EA%B1%B0%EC%A7%80">▶ 유튜브에서 더 보기</a></div></article><article class="wk-card"><div class="wk-top"><span class="wk-rank">06</span><span class="wk-kind meme">밈</span><span class="wk-name">라우럴</span></div><p class="wk-desc">영어 &#x27;Louder&#x27;를 소리 나는 대로 적은 말. 분위기를 띄우거나 환호할 때 짧게 던지는 감탄사처럼 써요.</p><div class="wk-links"><a class="wk-link yt single" href="https://www.youtube.com/results?search_query=%EB%9D%BC%EC%9A%B0%EB%9F%B4">▶ 유튜브에서 더 보기</a></div></article></div></div><div class="arch-period-block" data-arch="3"><div class="arch-head"><div class="arch-period">10월</div><div class="arch-range">10.1 ~ 10.31</div></div><div class="arch-tagline">떡픈런 · 회크닉, 그리고 숏폼 놀이</div><div class="arch-list"><article class="wk-card"><div class="wk-top"><span class="wk-rank">01</span><span class="wk-kind trend">유행</span><span class="wk-name">고디바 모찌 떡픈런</span></div><p class="wk-desc">롯데월드몰 한정으로 하루 150개만 파는 모찌. 새벽부터 줄 서는 &#x27;떡픈런&#x27;이 벌어졌어요.</p><div class="wk-links"><a class="wk-link yt single" href="https://www.youtube.com/results?search_query=%EA%B3%A0%EB%94%94%EB%B0%94%20%EB%AA%A8%EC%B0%8C%20%EB%96%A1%ED%94%88%EB%9F%B0">▶ 유튜브에서 더 보기</a></div></article><article class="wk-card"><div class="wk-top"><span class="wk-rank">02</span><span class="wk-kind meme">밈</span><span class="wk-name">2026 is the new 2016</span></div><p class="wk-desc">2026년이 2016년 같다는 향수 밈. 노란 필터, EDM, 그때 사진을 다시 꺼내요.</p><div class="wk-links"><a class="wk-link yt single" href="https://www.youtube.com/results?search_query=2026%20is%20the%20new%202016">▶ 유튜브에서 더 보기</a></div></article><article class="wk-card"><div class="wk-top"><span class="wk-rank">03</span><span class="wk-kind meme">밈</span><span class="wk-name">체포하겠어 밈</span></div><p class="wk-desc">아일릿의 &#x27;체포하겠어&#x27; 후렴을 &#x27;취뽀하겠어&#x27;, &#x27;부자 되겠어&#x27;처럼 바꿔 부르며 바라는 일을 외치는 소원 밈.</p><div class="wk-links"><a class="wk-link yt single" href="https://www.youtube.com/results?search_query=%EC%B2%B4%ED%8F%AC%ED%95%98%EA%B2%A0%EC%96%B4%20%EB%B0%88">▶ 유튜브에서 더 보기</a></div></article><article class="wk-card"><div class="wk-top"><span class="wk-rank">04</span><span class="wk-kind meme">밈</span><span class="wk-name">L을 가져가</span></div><p class="wk-desc">영어 속어 &#x27;Take the L(패배를 인정해라)&#x27;을 옮긴 말. 상대를 놀리거나 도발할 때, 또는 아무 맥락 없이 던져요.</p><div class="wk-links"><a class="wk-link yt single" href="https://www.youtube.com/results?search_query=L%EC%9D%84%20%EA%B0%80%EC%A0%B8%EA%B0%80">▶ 유튜브에서 더 보기</a></div></article><article class="wk-card"><div class="wk-top"><span class="wk-rank">05</span><span class="wk-kind meme">밈</span><span class="wk-name">전여친 감자칼</span></div><p class="wk-desc">헤어진 전여친이 감자칼만은 택배로 보내 달라고 했다는 사연에서 나온 말. 그만큼 좋은 감자칼이라는 뜻이에요.</p><div class="wk-links"><a class="wk-link yt single" href="https://www.youtube.com/results?search_query=%EC%A0%84%EC%97%AC%EC%B9%9C%20%EA%B0%90%EC%9E%90%EC%B9%BC">▶ 유튜브에서 더 보기</a></div></article><article class="wk-card"><div class="wk-top"><span class="wk-rank">06</span><span class="wk-kind trend">유행</span><span class="wk-name">AI 한 단어 대답</span></div><p class="wk-desc">AI에게 &#x27;한 단어로만 대답해줘&#x27;라고 한 뒤 &#x27;나는 무슨 꽃이야?&#x27; 같은 질문을 던지고, 받은 단어로 사진을 엮어 릴스를 만드는 놀이.</p><div class="wk-links"><a class="wk-link yt single" href="https://www.youtube.com/results?search_query=AI%20%ED%95%9C%20%EB%8B%A8%EC%96%B4%20%EB%8C%80%EB%8B%B5">▶ 유튜브에서 더 보기</a></div></article></div></div><div class="arch-period-block" data-arch="4"><div class="arch-head"><div class="arch-period">9월</div><div class="arch-range">9.1 ~ 9.30</div></div><div class="arch-tagline">장원영급 칭찬과 가을 유행</div><div class="arch-list"><article class="wk-card"><div class="wk-top"><span class="wk-rank">01</span><span class="wk-kind meme">밈</span><span class="wk-name">장원영○○</span></div><p class="wk-desc">&#x27;밤티&#x27;의 반대말. 보기 좋고 완성도가 높은 것 앞에 아이브 장원영의 이름을 붙여 칭찬해요. &#x27;장원영 불닭&#x27;은 잘 끓인 불닭볶음면.</p><div class="wk-links"><a class="wk-link yt single" href="https://www.youtube.com/results?search_query=%EC%9E%A5%EC%9B%90%EC%98%81%E2%97%8B%E2%97%8B">▶ 유튜브에서 더 보기</a></div></article><article class="wk-card"><div class="wk-top"><span class="wk-rank">02</span><span class="wk-kind meme">밈</span><span class="wk-name">100드립</span></div><p class="wk-desc">사람이 많을 때 일부러 기준을 100으로 잡아 &#x27;100명 넘겠지?&#x27;처럼 말해 상대를 어이없게 만드는 말장난.</p><div class="wk-links"><a class="wk-link yt single" href="https://www.youtube.com/results?search_query=100%EB%93%9C%EB%A6%BD">▶ 유튜브에서 더 보기</a></div></article><article class="wk-card"><div class="wk-top"><span class="wk-rank">03</span><span class="wk-kind trend">유행</span><span class="wk-name">부캉이</span></div><p class="wk-desc">9월 부산 북항 친수공원 인공 수로에 들어와 한 달 넘게 머문 약 3m 흑상어의 애칭. 부산시설공단이 &#x27;북항&#x27;을 소리 나는 대로 적어 붙였어요.</p><div class="wk-links"><a class="wk-link yt single" href="https://www.youtube.com/results?search_query=%EB%B6%80%EC%BA%89%EC%9D%B4">▶ 유튜브에서 더 보기</a></div></article><article class="wk-card"><div class="wk-top"><span class="wk-rank">04</span><span class="wk-kind meme">밈</span><span class="wk-name">한두 달만 지나면 빙하기</span></div><p class="wk-desc">&#x27;한두 달만 지나면 빙하기 찾아와&#x27;라는 긴 문장을 쓰는 밈. 좋은 날씨를 놓치지 말자는 뜻이에요.</p><div class="wk-links"><a class="wk-link yt single" href="https://www.youtube.com/results?search_query=%ED%95%9C%EB%91%90%20%EB%8B%AC%EB%A7%8C%20%EC%A7%80%EB%82%98%EB%A9%B4%20%EB%B9%99%ED%95%98%EA%B8%B0">▶ 유튜브에서 더 보기</a></div></article><article class="wk-card"><div class="wk-top"><span class="wk-rank">05</span><span class="wk-kind meme">밈</span><span class="wk-name">○○ 정보</span></div><p class="wk-desc">가족이나 친구가 나를 위해 뭔가 해 줬다는 글에 &#x27;○○ 정보 알려주세요&#x27;라고 댓글을 다는 밈. &#x27;부럽다&#x27;를 대신해요.</p><div class="wk-links"><a class="wk-link yt single" href="https://www.youtube.com/results?search_query=%E2%97%8B%E2%97%8B%20%EC%A0%95%EB%B3%B4">▶ 유튜브에서 더 보기</a></div></article></div></div><div class="arch-period-block" data-arch="5"><div class="arch-head"><div class="arch-period">8월</div><div class="arch-range">8.1 ~ 8.31</div></div><div class="arch-tagline">피자설기와 여름 숏폼</div><div class="arch-list"><article class="wk-card"><div class="wk-top"><span class="wk-rank">01</span><span class="wk-kind meme">밈</span><span class="wk-name">오디세우스 스크리밍</span></div><p class="wk-desc">영화 &#x27;오디세이&#x27;에서 오디세우스가 세이렌의 노래를 듣지 않으려 스스로 돛대에 묶인 채 절규하는 장면. &#x27;내가 신청한 스터디&#x27;처럼 자초한 고통에 얹는 반응 짤로 개봉 직후부터 퍼져 8월 내내 숏폼을 채웠고, 아르고스 상황극으로까지 번졌어요.</p><div class="wk-links"><a class="wk-link yt single" href="https://www.youtube.com/results?search_query=%EC%98%A4%EB%94%94%EC%84%B8%EC%9A%B0%EC%8A%A4%20%EC%8A%A4%ED%81%AC%EB%A6%AC%EB%B0%8D">▶ 유튜브에서 더 보기</a></div></article><article class="wk-card"><div class="wk-top"><span class="wk-rank">02</span><span class="wk-kind trend">유행</span><span class="wk-name">피자설기</span></div><p class="wk-desc">백설기 위에 토마토소스·치즈·페퍼로니를 올려 피자처럼 만든 떡. 부산 영도다리떡방이 원조로 알려졌어요.</p><div class="wk-links"><a class="wk-link yt single" href="https://www.youtube.com/results?search_query=%ED%94%BC%EC%9E%90%EC%84%A4%EA%B8%B0">▶ 유튜브에서 더 보기</a></div></article><article class="wk-card"><div class="wk-top"><span class="wk-rank">03</span><span class="wk-kind meme">밈</span><span class="wk-name">연락없네 잘 살아</span></div><p class="wk-desc">답장을 잠깐만 기다려도 &#x27;○분째 연락없네… 잘 살아&#x27;라고 이별 통보처럼 말하는 밈.</p><div class="wk-links"><a class="wk-link yt single" href="https://www.youtube.com/results?search_query=%EC%97%B0%EB%9D%BD%EC%97%86%EB%84%A4%20%EC%9E%98%20%EC%82%B4%EC%95%84">▶ 유튜브에서 더 보기</a></div></article><article class="wk-card"><div class="wk-top"><span class="wk-rank">04</span><span class="wk-kind meme">밈</span><span class="wk-name">삐에로 밈</span></div><p class="wk-desc">삐에로로 일하는 남자친구와의 결혼 고민 글에서 시작. 단어 앞뒤에 &#x27;삐&#x27;를 붙여 삐에로 업계 사람처럼 말하는 놀이.</p><div class="wk-links"><a class="wk-link yt single" href="https://www.youtube.com/results?search_query=%EC%82%90%EC%97%90%EB%A1%9C%20%EB%B0%88">▶ 유튜브에서 더 보기</a></div></article><article class="wk-card"><div class="wk-top"><span class="wk-rank">05</span><span class="wk-kind trend">유행</span><span class="wk-name">측측측면샷</span></div><p class="wk-desc">0.5배 광각으로 설정한 휴대폰을 관자놀이나 눈썹 옆에 대고 찍어 일부러 우스꽝스럽게 나오게 하는 사진법.</p><div class="wk-links"><a class="wk-link yt single" href="https://www.youtube.com/results?search_query=%EC%B8%A1%EC%B8%A1%EC%B8%A1%EB%A9%B4%EC%83%B7">▶ 유튜브에서 더 보기</a></div></article><article class="wk-card"><div class="wk-top"><span class="wk-rank">06</span><span class="wk-kind meme">밈</span><span class="wk-name">일하기 전 제 모습</span></div><p class="wk-desc">일을 시작하기 전의 생생한 모습과 일을 마친 뒤 기력이 다 빠진 모습을 나란히 보여 주는 전후 비교 밈.</p><div class="wk-links"><a class="wk-link yt single" href="https://www.youtube.com/results?search_query=%EC%9D%BC%ED%95%98%EA%B8%B0%20%EC%A0%84%20%EC%A0%9C%20%EB%AA%A8%EC%8A%B5">▶ 유튜브에서 더 보기</a></div></article><article class="wk-card"><div class="wk-top"><span class="wk-rank">07</span><span class="wk-kind trend">유행</span><span class="wk-name">멀리갈리</span></div><p class="wk-desc">보드게임 할리갈리에서 종을 멀리 두고, 과일 다섯 개가 나오면 뛰어가서 종을 치게 하는 변형 놀이.</p><div class="wk-links"><a class="wk-link yt single" href="https://www.youtube.com/results?search_query=%EB%A9%80%EB%A6%AC%EA%B0%88%EB%A6%AC">▶ 유튜브에서 더 보기</a></div></article></div></div><div class="arch-period-block" data-arch="6"><div class="arch-head"><div class="arch-period">7월</div><div class="arch-range">7.1 ~ 7.31</div></div><div class="arch-tagline">여름에 번진 말장난 밈</div><div class="arch-list"><article class="wk-card"><div class="wk-top"><span class="wk-rank">01</span><span class="wk-kind trend">유행</span><span class="wk-name">꺽캡</span></div><p class="wk-desc">반으로 꺾을 때 &#x27;뽀각&#x27; 소리와 손맛을 즐기는 키캡 모양 장난감. 누르는 키캡과 달리 꺾는 방식이라 &#x27;꺽캡&#x27;.</p><div class="wk-links"><a class="wk-link yt single" href="https://www.youtube.com/results?search_query=%EA%BA%BD%EC%BA%A1">▶ 유튜브에서 더 보기</a></div></article><article class="wk-card"><div class="wk-top"><span class="wk-rank">02</span><span class="wk-kind meme">밈</span><span class="wk-name">음 매혹적</span></div><p class="wk-desc">한 외국 영화 감독이 한국 팬에게 보낸 영상의 어색한 번역 자막 &#x27;음 매혹적&#x27;에서 나온 감탄사. 마음에 드는 것을 볼 때 써요.</p><div class="wk-links"><a class="wk-link yt single" href="https://www.youtube.com/results?search_query=%EC%9D%8C%20%EB%A7%A4%ED%98%B9%EC%A0%81">▶ 유튜브에서 더 보기</a></div></article><article class="wk-card"><div class="wk-top"><span class="wk-rank">03</span><span class="wk-kind meme">밈</span><span class="wk-name">멜라토닌 먹고 꾸는 꿈</span></div><p class="wk-desc">현실에서 믿기 힘든 일을 겪었을 때 &#x27;멜라토닌 먹고 꾸는 꿈 같다&#x27;고 표현하는 밈.</p><div class="wk-links"><a class="wk-link yt single" href="https://www.youtube.com/results?search_query=%EB%A9%9C%EB%9D%BC%ED%86%A0%EB%8B%8C%20%EB%A8%B9%EA%B3%A0%20%EA%BE%B8%EB%8A%94%20%EA%BF%88">▶ 유튜브에서 더 보기</a></div></article><article class="wk-card"><div class="wk-top"><span class="wk-rank">04</span><span class="wk-kind meme">밈</span><span class="wk-name">○○ 판별법 알려드리겠습니다</span></div><p class="wk-desc">&#x27;흔히들 예상하는 게~ 아니구욤~&#x27;처럼 쫀득한 말투로 엉뚱한 기준을 내세워 뭔가를 판별해 주는 말투 밈.</p><div class="wk-links"><a class="wk-link yt single" href="https://www.youtube.com/results?search_query=%E2%97%8B%E2%97%8B%20%ED%8C%90%EB%B3%84%EB%B2%95%20%EC%95%8C%EB%A0%A4%EB%93%9C%EB%A6%AC%EA%B2%A0%EC%8A%B5%EB%8B%88%EB%8B%A4">▶ 유튜브에서 더 보기</a></div></article></div></div>
+    </div>
+  </div>
+</div>
+<script>
+/* =========================================================
+   메인 스토리 = 실시간 밈·유행 1~10위 (10페이지)
+   모든 외부 링크는 위 HTML에 정적인 앵커로 직접 써 두었고,
+   스크립트는 링크 주소를 만들거나 바꾸지 않습니다. (표시/전환만 담당)
+   ========================================================= */
+const ITEMS = [{"img": "img_01.jpg", "platform": "쇼츠 · 릴스 · 틱톡", "title": "곶감 챌린지", "sub": "미안, 이제 곶감 (곧 갈게)", "desc": "\"미안, 이제 곧 갈게\"를 과일 '곶감'으로 바꾼 말장난 춤이에요. 엔믹스부터 서울시·병원 계정까지 다 따라 찍으면서 이번 주 숏폼을 점령 중!", "grad": "linear-gradient(155deg, #d35400 0%, #8e2408 55%, #1e1210 100%)"}, {"img": "img_02.jpg", "platform": "인스타 · 스레드 · X", "title": "줴줴이야", "sub": "게임 인사 'GG'가 길어진 말", "desc": "게임 끝날 때 인사 'GG'를 '줴줴'로 길게 늘여 발음한 말이에요. 일이 뜻대로 안 풀리거나 이미 기울었을 때 체념하며 \"오늘 하루 줴줴이야~\" 식으로 써요.", "grad": "linear-gradient(155deg, #4b2c91 0%, #2a185c 55%, #120d1f 100%)"}, {"img": "img_03.jpg", "platform": "쇼츠 · 틱톡", "title": "루드 챌린지", "sub": "시상식에서 표정 연기하다 엇갈림", "desc": "하츠투하츠의 'RUDE!'에 맞춰 짧은 표정 연기를 따라 하는 챌린지예요. 시상식 자리에서 아이돌·배우들이 짝을 이뤄 하다가 서로 어긋나는 순간이 웃음 포인트로 퍼졌어요.", "grad": "linear-gradient(155deg, #e0218a 0%, #6d1b6b 55%, #1a0f1f 100%)"}, {"img": "img_04.jpg", "platform": "쇼츠 · 릴스 · 멜론", "title": "연애의 조건 역주행", "sub": "2013년 곡이 13년 만에 다시", "desc": "베스티의 2013년 곡 '연애의 조건'이 숏폼을 타고 13년 만에 차트 역주행 중이에요. 이상형 조건을 손가락으로 하나씩 꼽는 춤이 유행 포인트!", "grad": "linear-gradient(155deg, #ff7ab6 0%, #7b2d8e 55%, #1b1024 100%)"}, {"img": "img_05.jpg", "platform": "숏폼 · X · 레딧", "title": "제이슨의 사과 두 개", "sub": "\"When you got two apples\"", "desc": "GTA 6 주인공 제이슨이 사과 두 개를 들고 흔드는 장면이 밈이 됐어요. '사과 두 개를 받았을 때' 표정을 따라 하는 영상이 전 세계로 퍼졌습니다.", "grad": "linear-gradient(155deg, #38bdf8 0%, #0e7490 55%, #07131a 100%)"}, {"img": "img_06.jpg", "platform": "틱톡 · 쇼츠", "title": "허스 허스 허스", "sub": "평범한 일이 혹독한 훈련으로", "desc": "혼자 농구 연습하는 캐릭터의 '허스, 허스' 숨소리 밈이에요. 출근·설거지 같은 일상에 이 숨소리를 얹어 '각 잡고 집중하는 중'처럼 웃기는 포맷으로 번졌어요. 6일 만에 3,600만 회 넘게 재생됐습니다.", "grad": "linear-gradient(155deg, #1d4ed8 0%, #1e1b4b 55%, #0a0a14 100%)"}, {"img": "img_07.jpg", "platform": "쇼츠 · 틱톡", "title": "앙탈 챌린지", "sub": "8박자 어깨춤, 3초면 끝", "desc": "투어스의 'OVERDRIVE'에 맞춰 8박자 어깨 동작만 따라 하면 되는 챌린지예요. 3초면 찍을 수 있어서 아이돌부터 회사원까지 다 참여했어요.", "grad": "linear-gradient(155deg, #7dd3fc 0%, #a78bfa 55%, #141024 100%)"}, {"img": "img_08.jpg", "platform": "릴스 · 멜론", "title": "꿈꾸던 어른이 되었나요?", "sub": "AI 보컬 곡이 차트 1위", "desc": "머무르(MEOMURU)의 곡으로, AI 보컬로 만들어 멜론·인기가요 1위까지 올랐어요. 30·40대 청취 비율이 66%라 요즘 릴스 감성 BGM 1순위입니다.", "grad": "linear-gradient(155deg, #fb923c 0%, #7c2d12 55%, #1a0f0a 100%)"}, {"img": "img_09.jpg", "platform": "유튜브 · 커뮤니티", "title": "스파이더맨: 비욘드 더 유니버스", "sub": "예고편 하나로 분석 영상까지", "desc": "공식 예고편이 공개되자마자 한국 유튜브 인기 급상승 2위에 올랐어요. 장면 하나하나 떡밥 분석 영상이 쏟아지고 있습니다.", "grad": "linear-gradient(155deg, #a21caf 0%, #1e3a8a 55%, #0a0714 100%)"}, {"img": "img_10.jpg", "platform": "유튜브 · 멜론", "title": "이무진 '파스텔'", "sub": "이틀 연속 급상승 1위", "desc": "이무진의 신곡 '파스텔' 뮤직비디오가 이틀 연속 유튜브 인기 급상승 1위를 지키고 있어요. 차분한 목소리에 새벽 감성이라는 반응이 많습니다.", "grad": "linear-gradient(155deg, #3b82f6 0%, #1e40af 55%, #070b18 100%)"}];
+
+let TOTAL = ITEMS.length; /* APK: 라이브 데이터로 개수가 바뀔 수 있어 let */
+let idx = 0;
+let progress = 0;
+const DURATION = 6000;
+let lastTick = performance.now();
+let swGuard = 0;
+
+const progressRow = document.getElementById("progressRow");
+const bgLayer = document.getElementById("bgLayer");
+const heroBadge = document.getElementById("heroBadge");
+const curNum = document.getElementById("curNum");
+const totalNum = document.getElementById("totalNum");
+const cardImg = document.getElementById("cardImg");
+const platformBadge = document.getElementById("platformBadge");
+const trendTitle = document.getElementById("trendTitle");
+const trendSub = document.getElementById("trendSub");
+const trendDesc = document.getElementById("trendDesc");
+const overviewSheet = document.getElementById("overviewSheet");
+const scrollCue = document.getElementById("scrollCue");
+
+totalNum.textContent = String(TOTAL);
+(function () {
+  const d = new Date();
+  document.getElementById("dateText").textContent =
+    d.getFullYear() + "." + String(d.getMonth() + 1).padStart(2, "0") + "." + String(d.getDate()).padStart(2, "0");
+})();
+
+const bars = Array.from(progressRow.querySelectorAll(".bar-fill"));
+const sideGroups = Array.from(document.querySelectorAll(".side-links-group"));
+const memeCards = Array.from(document.querySelectorAll(".meme-card"));
+
+/* ---------------------------------------------------------
+   유행 이름 크기: 글자 수와 남은 높이에 맞춰 최대한 크게,
+   최대 2줄 안에 들어가도록 실시간으로 조정한다.
+   --------------------------------------------------------- */
+const heroAreaEl = document.querySelector(".hero-area");
+const heroHeadEl = document.querySelector(".hero-head");
+const cardStageEl = document.querySelector(".card-stage");
+const translatorEl = document.querySelector(".translator-box");
+const topChromeEl = document.querySelector(".top-chrome");
+const stageEl0 = document.getElementById("stage");
+
+/* 상단 헤더(생제바 + 브랜드 + 버튼)의 실제 높이를 CSS 변수로 넘긴다.
+   안전영역(safe-area)이 달라도 배지·제목은 헤더 바로 아래,
+   사진은 화면 높이의 49% 지점에 그대로 고정된다. */
+function syncChromeH() {
+  // 레이아웃을 못 재는 환경(테스트용 DOM 등)에서는 조용히 넘어간다
+  if (!topChromeEl || !stageEl0 || !topChromeEl.getBoundingClientRect) return;
+  if (!stageEl0.style || typeof stageEl0.style.setProperty !== "function") return;
+  if (typeof topChromeEl.getBoundingClientRect != "function") return;
+  const h = topChromeEl.getBoundingClientRect().height;
+  if (h > 0) stageEl0.style.setProperty("--chrome-h", h.toFixed(2) + "px");
+}
+
+function fitTitle() {
+  const el = trendTitle;
+  // 레이아웃 정보를 못 읽는 환경(테스트용 DOM 등)에서는 CSS 기본값을 그대로 쓴다
+  if (!el.getBoundingClientRect || !heroHeadEl.getBoundingClientRect || !cardStageEl.getBoundingClientRect) return;
+  if (!heroAreaEl.getBoundingClientRect || !topChromeEl.getBoundingClientRect) return;
+
+  const chars = el.textContent.split(" ").join("").length;
+  // 긴 제목은 작게(2줄), 짧은 제목은 크게(한 줄)
+  const capByLen = chars >= 11 ? 34 : (chars >= 9 ? 40 : 46);
+  const vw = (stageEl0 ? stageEl0.clientWidth : window.innerWidth) || window.innerWidth;
+  const capByVw = Math.min(46, Math.max(34, vw * 0.125));
+  const cap = Math.round(Math.min(capByLen, capByVw));
+
+  // 쓸 수 있는 세로 구간: 상단 헤더 바로 아래(배지 밑) ~ 사진 위쪽 - 14px
+  const areaTop = heroAreaEl.getBoundingClientRect().top;
+  const headTopMin = topChromeEl.getBoundingClientRect().bottom - areaTop + 4;
+  const cardTop = cardStageEl.getBoundingClientRect().top - areaTop;
+  const GAP_MIN = 14;    // 부제와 사진 사이에 반드시 남기는 여백 (잘림 방지)
+  const GAP_REST = 18;   // 여유가 있으면 사진 위 18px에 앉힌다
+  const subH = trendSub.getBoundingClientRect().height + 2;
+  const budget = Math.max(18, cardTop - GAP_MIN - headTopMin - subH);
+
+  const LH = 1.12, MIN = 16;
+  const set = (size) => {
+    el.style.fontSize = size + "px";
+    const h = el.getBoundingClientRect().height;
+    return { h: h, lines: h / (size * LH) };
+  };
+  let fs = cap;
+  let m = set(fs);
+  // 1단계: 38px 이상일 때 한 줄에 들어가는 가장 큰 크기 (한 줄이면 글자가 더 크게 보인다)
+  while (fs > 38 && m.lines > 1.03) {
+    fs -= 1;
+    m = set(fs);
+  }
+  // 2단계: 사진 위 여유(budget)를 넘으면 예산 안에 들어올 때까지 줄인다
+  while (fs > MIN && m.h > budget) {
+    fs -= 1;
+    m = set(fs);
+  }
+  el.style.fontSize = Math.max(MIN, fs) + "px";
+
+  // 3단계: 제목 블록은 배지 아래에서 시작하되, 여유가 있으면 사진 쪽으로 조금만 내려 앉힌다
+  //        (헤더와 제목이 따로 떨어져 보이지 않게 내려가는 폭은 40px까지)
+  const headH = el.getBoundingClientRect().height + subH + 1;
+  const MAX_DROP = 40;
+  const top = Math.min(headTopMin + MAX_DROP, Math.max(headTopMin, cardTop - GAP_REST - headH));
+  heroHeadEl.style.top = top.toFixed(1) + "px";
+
+  layoutCue();
+}
+
+/* 화면 아래 더블 쉐브론: 한 줄 번역기 아래 끝과 화면 아래 끝의 정중앙에 놓는다 */
+function layoutCue() {
+  if (!scrollCue || !translatorEl || !heroAreaEl) return;
+  if (!translatorEl.getBoundingClientRect || !heroAreaEl.getBoundingClientRect) return;
+  if (!scrollCue.getBoundingClientRect) return;
+  // 화살표가 놓인 박스(offsetParent) 기준 좌표로 계산한다
+  const host = scrollCue.offsetParent || heroAreaEl;
+  const hostRect = host.getBoundingClientRect();
+  const hostH = hostRect.height || (hostRect.bottom - hostRect.top);
+  if (!(hostH > 0)) return;
+  const trBottom = translatorEl.getBoundingClientRect().bottom - hostRect.top;
+  const cueH = scrollCue.getBoundingClientRect().height || 34;
+  const mid = (trBottom + hostH) / 2;
+  const minTop = trBottom + 6;              // 번역기와는 최소 6px
+  const maxTop = hostH - cueH - 6;          // 화면 아래로는 6px
+  const top = Math.max(minTop, Math.min(mid - cueH / 2, maxTop));
+  scrollCue.style.top = top.toFixed(1) + "px";
+  scrollCue.style.bottom = "auto";
+}
+
+function pulseBadge() {
+  heroBadge.style.animation = "none";
+  void heroBadge.offsetWidth;
+  heroBadge.style.animation = "badgeIn 0.45s cubic-bezier(.2,.9,.3,1.25) both";
+}
+
+function renderCounter() {
+  curNum.textContent = String(idx + 1).padStart(2, "0");
+  totalNum.textContent = String(TOTAL);
+}
+
+function renderBars() {
+  bars.forEach((b, i) => {
+    if (i < idx) b.style.width = "100%";
+    else if (i > idx) b.style.width = "0%";
+    else b.style.width = (progress * 100) + "%";
+  });
+}
+
+/* 해당 스토리의 링크 묶음만 보여 준다 (href는 건드리지 않음) */
+function renderSideLinks() {
+  sideGroups.forEach((g, i) => {
+    const on = i === idx;
+    g.classList.toggle("active", on);
+    g.style.display = on ? "flex" : "none";
+  });
+}
+
+function renderCurrentCard() {
+  memeCards.forEach((c) => c.classList.toggle("current", Number(c.dataset.idx) === idx));
+}
+
+function render() {
+  const item = ITEMS[idx];
+  bgLayer.style.background = item.grad;
+  pulseBadge();
+  renderCounter();
+
+  const src = item.img;
+  if (cardImg.getAttribute("src") !== src) {
+    cardImg.style.animation = "none";
+    cardImg.src = src;
+    void cardImg.offsetWidth;
+    cardImg.style.animation = "cardIn 0.55s ease both";
+  }
+  cardImg.alt = item.title;
+
+  platformBadge.textContent = item.platform;
+  trendSub.textContent = item.sub;
+  trendTitle.textContent = item.title;
+  trendDesc.textContent = item.desc;
+  fitTitle();
+  trendDesc.textContent = item.desc;
+  renderSideLinks();
+  renderCurrentCard();
+  renderBars();
+}
+
+/* 01/10 → 10/10 → 다시 01/10 순환 */
+function stepNext(i) { return i + 1 >= TOTAL ? 0 : i + 1; }
+function stepPrev(i) { return i - 1 < 0 ? TOTAL - 1 : i - 1; }
+
+function go(nextIdx) {
+  idx = Math.min(Math.max(nextIdx, 0), TOTAL - 1);
+  progress = 0;
+  lastTick = performance.now();
+  render();
+}
+
+document.getElementById("tapPrev").addEventListener("click", () => { if (Date.now() - swGuard < 450) return; go(stepPrev(idx)); });
+document.getElementById("tapNext").addEventListener("click", () => { if (Date.now() - swGuard < 450) return; go(stepNext(idx)); });
+
+// 길게 누르면 잠시 멈춤
+const tapZones = document.getElementById("tapZones");
+let holdPause = false;
+tapZones.addEventListener("pointerdown", () => { holdPause = true; });
+window.addEventListener("pointerup", () => { holdPause = false; lastTick = performance.now(); });
+window.addEventListener("pointercancel", () => { holdPause = false; lastTick = performance.now(); });
+
+/* ---- 탭1: 이번 주 밈 10 — 카드 본문을 누르면 그 스토리로 ---- */
+document.getElementById("memeList").addEventListener("click", (e) => {
+  const t = e.target;
+  if (!(t instanceof Element)) return;
+  if (t.closest("a")) return;               // 사이트 이동 버튼은 그대로 링크 동작
+  const row = t.closest(".meme-row");
+  if (!row) return;
+  closeOverview();
+  go(Number(row.dataset.idx));
+});
+
+/* ---- 탭3: 주간 순위 — 이번 주 카드도 그 스토리로 ---- */
+document.getElementById("panelArchive").addEventListener("click", (e) => {
+  const t = e.target;
+  if (!(t instanceof Element)) return;
+  if (t.closest("a")) return;
+  const b = t.closest(".wk-live");
+  if (!b) return;
+  closeOverview();
+  go(Number(b.dataset.idx));
+});
+
+/* ---- 기간 칩: 보여 줄 블록만 토글 (내용은 HTML에 정적으로 있음) ---- */
+const archBlocks = Array.from(document.querySelectorAll(".arch-period-block"));
+const archChips = Array.from(document.querySelectorAll("#archChips .chip"));
+
+function setArch(i) {
+  archChips.forEach((c) => c.classList.toggle("active", Number(c.dataset.arch) === i));
+  archBlocks.forEach((b) => b.classList.toggle("active", Number(b.dataset.arch) === i));
+  overviewSheet.scrollTop = 0;
+}
+
+document.getElementById("archChips").addEventListener("click", (e) => {
+  const t = e.target;
+  if (!(t instanceof Element)) return;
+  const chip = t.closest(".chip");
+  if (!chip) return;
+  setArch(Number(chip.dataset.arch));
+});
+
+/* ---- 전체보기 열기/닫기 + 3탭 전환 ---- */
+/* 아래 더블 쉐브론(위로 올려 전체보기)은 한 번 열어 봐도 계속 보인다 */
+function hideSwipeHint() {}
+
+/* 전체보기 탭 순서(내부 패널명): meme(이번 주 밈) → word(신조어 30) → archive(주간 순위) */
+const TAB_ORDER = ["meme", "word", "archive"];
+const TAB_ALIAS = {
+  week: "meme", meme: "meme",
+  slang: "word", word: "word",
+  archive: "archive"
+};
+let curTab = "meme";
+
+function setTab(name) {
+  const alias = TAB_ALIAS[name] || "meme";
+  curTab = alias;
+  document.querySelectorAll(".ov-tab").forEach((b) => {
+    b.classList.toggle("active", TAB_ALIAS[b.dataset.tab] === alias);
+  });
+  document.getElementById("panelMeme").classList.toggle("active", alias === "meme");
+  document.getElementById("panelWord").classList.toggle("active", alias === "word");
+  document.getElementById("panelArchive").classList.toggle("active", alias === "archive");
+  if (alias === "archive") {
+    const active = archChips.findIndex((c) => c.classList.contains("active"));
+    setArch(active < 0 ? 0 : active);
+  }
+  overviewSheet.scrollTop = 0;
+}
+
+function openOverview(tab) {
+  lastTick = performance.now();
+  swGuard = Date.now();
+  renderCurrentCard();
+  overviewSheet.classList.add("open");
+  setTab(typeof tab === "string" ? tab : "week");
+  hideSwipeHint();
+}
+
+function closeOverview() {
+  overviewSheet.classList.remove("open");
+  lastTick = performance.now();
+}
+
+/* 좌우 스와이프로 탭 이동 (끝 탭에서는 멈춤) */
+function stepTab(dir) {
+  const i = TAB_ORDER.indexOf(curTab);
+  const next = i + dir;
+  if (next < 0 || next >= TAB_ORDER.length) return false;
+  setTab(TAB_ORDER[next]);
+  return true;
+}
+
+document.getElementById("btnOverview").addEventListener("click", () => openOverview("week"));
+document.getElementById("btnSlang").addEventListener("click", () => openOverview("slang"));
+document.getElementById("btnArchive").addEventListener("click", () => openOverview("archive"));
+document.getElementById("btnCloseSheet").addEventListener("click", closeOverview);
+document.querySelectorAll(".ov-tab").forEach((b) => {
+  b.addEventListener("click", () => setTab(b.dataset.tab));
+});
+
+/* ---- 전체보기 안에서 좌우 스와이프 = 탭 전환 ---- */
+let ovX = 0, ovY = 0, ovArmed = false;
+
+overviewSheet.addEventListener("touchstart", (e) => {
+  if (e.touches.length !== 1) { ovArmed = false; return; }
+  const t = e.touches[0];
+  ovX = t.clientX;
+  ovY = t.clientY;
+  // 가로로 스크롤되는 영역(주간 순위 칩 줄)에서는 탭을 바꾸지 않는다
+  ovArmed = !(e.target && e.target.closest && e.target.closest(".chip-row"));
+}, { passive: true });
+
+overviewSheet.addEventListener("touchmove", (e) => {
+  if (!ovArmed) return;
+  const t = e.touches[0];
+  if (!t) return;
+  const dx = t.clientX - ovX;
+  const dy = t.clientY - ovY;
+  // 세로 스크롤이 우세해지면 스와이프 후보에서 뺀다
+  if (Math.abs(dy) > 42 && Math.abs(dy) > Math.abs(dx) * 1.2) ovArmed = false;
+}, { passive: true });
+
+overviewSheet.addEventListener("touchend", (e) => {
+  if (!ovArmed) return;
+  ovArmed = false;
+  const t = e.changedTouches && e.changedTouches[0];
+  if (!t) return;
+  const dx = t.clientX - ovX;
+  const dy = t.clientY - ovY;
+  if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4 && stepTab(dx < 0 ? 1 : -1)) {
+    swGuard = Date.now();
+  }
+}, { passive: true });
+
+overviewSheet.addEventListener("touchcancel", () => { ovArmed = false; }, { passive: true });
+
+/* ---- 메인에서 위로 스와이프 → 전체보기 ---- */
+const stageEl = document.getElementById("stage");
+let swX = 0, swY = 0, swArmed = false, swFromSide = false;
+
+stageEl.addEventListener("touchstart", (e) => {
+  if (e.touches.length !== 1 || overviewSheet.classList.contains("open")) {
+    swArmed = false;
+    return;
+  }
+  const t = e.touches[0];
+  swX = t.clientX;
+  swY = t.clientY;
+  swFromSide = !!(e.target && e.target.closest && e.target.closest(".side-links"));
+  swArmed = true;
+}, { passive: true });
+
+stageEl.addEventListener("touchmove", (e) => {
+  if (!swArmed) return;
+  const t = e.touches[0];
+  if (!t) return;
+  // 수직 위로 움직임이 우세하지 않으면 탭/가로 제스처로 본다
+  const dy = t.clientY - swY;
+  const dx = t.clientX - swX;
+  if (Math.abs(dx) > 24 && Math.abs(dx) > Math.abs(dy)) swArmed = false;
+}, { passive: true });
+
+stageEl.addEventListener("touchend", (e) => {
+  if (!swArmed) return;
+  swArmed = false;
+  if (swFromSide) return;
+  const t = e.changedTouches && e.changedTouches[0];
+  if (!t) return;
+  const dy = t.clientY - swY;
+  const dx = t.clientX - swX;
+  if (dy < -55 && Math.abs(dy) > Math.abs(dx) * 1.2) {
+    openOverview("week");
+  }
+}, { passive: true });
+
+stageEl.addEventListener("touchcancel", () => { swArmed = false; }, { passive: true });
+
+/* 화면 아래 더블 쉐브론을 누르면 전체보기가 열린다 */
+if (scrollCue) {
+  scrollCue.addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    openOverview("week");
+  });
+}
+
+function loop(now) {
+  const sheetOpen = overviewSheet.classList.contains("open");
+  if (!holdPause && !sheetOpen) {
+    const dt = now - lastTick;
+    progress += dt / DURATION;
+    if (progress >= 1) {
+      go(stepNext(idx));
+    } else {
+      bars[idx].style.width = (progress * 100) + "%";
+    }
+  }
+  lastTick = now;
+  requestAnimationFrame(loop);
+}
+
+ITEMS.forEach((item) => { const pre = new Image(); pre.src = item.img; });
+
+/* 화면이 바뀌거나 글꼴이 준비되면 헤더 높이와 제목 크기를 다시 맞춘다 */
+let fitTimer = null;
+window.addEventListener("resize", () => {
+  clearTimeout(fitTimer);
+  fitTimer = setTimeout(() => { syncChromeH(); fitTitle(); }, 120);
+});
+window.addEventListener("orientationchange", () => setTimeout(() => { syncChromeH(); fitTitle(); }, 220));
+if (document.fonts && document.fonts.ready) {
+  document.fonts.ready.then(() => { syncChromeH(); fitTitle(); });
+}
+
+if (window.ResizeObserver && topChromeEl) {
+  try {
+    new ResizeObserver(() => { syncChromeH(); fitTitle(); }).observe(topChromeEl);
+  } catch (e) {}
+}
+
+syncChromeH();
+render();
+requestAnimationFrame(loop);
+</script>
+<script src="live.js"></script>
+</body>
+</html>
