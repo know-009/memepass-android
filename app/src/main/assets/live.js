@@ -13,7 +13,7 @@
 
   var ARCH_NOTE =
     '<div class="arch-note">📚 <b>6개월치 주간 순위</b> 아카이브. 2026년 7월부터 이번 주까지 ' +
-    '그 주에 뜨거웠던 <b>밈과 유행</b>만 모아 뒀어요. (신조어는 💬 신조어 30 탭에)</div>';
+    '그 주에 뜨거웠던 <b>밈과 유행</b>만 모아 뒀다. (신조어는 💬 신조어 30 탭에)</div>';
 
   var SIDE_ICONS = {
     yt: '<svg class="side-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="4.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M10 9.1 L16.2 12 L10 14.9 Z" fill="currentColor"/></svg>',
@@ -95,8 +95,8 @@
         '<div class="arch-range">' + esc(p.range) + '</div></div>';
       s += '<div class="arch-tagline">' + esc(p.tag || '') + '</div><div class="arch-list">';
       if (p.live) {
-        s += '<div class="arch-live-hint">이번 주 메인 스토리 ' + items.length + '개와 그대로 연결돼 있어요. ' +
-          '카드를 누르면 그 페이지로, 아래 버튼은 해당 사이트로 바로 열립니다.</div>';
+        s += '<div class="arch-live-hint">이번 주 메인 스토리 ' + items.length + '개와 그대로 연결. ' +
+          '카드를 누르면 그 페이지로, 아래 버튼은 해당 사이트로 바로 열린다.</div>';
         items.forEach(function (it, j) {
           var urls = { yt: it.yt, ig: it.ig, tt: it.tt };
           s += '<div class="wk-live-card"><button class="wk-live" type="button" data-idx="' + j + '">' +
