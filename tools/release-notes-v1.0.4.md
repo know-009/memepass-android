@@ -18,5 +18,5 @@
 3. 첫 실행 시 알림 권한을 허용하면 매일 08:30·19:00 알림과 새 밈 자동 알림을 받습니다.
 
 - 패키지: `com.know.memepass` · 버전 1.0.4 (versionCode 5) · 디버그 서명 APK
-- 크기: BUILD_SIZE
-- SHA-256: `BUILD_SHA256`
+- 크기: 3,430,604 바이트 (약 3.3 MB)
+- SHA-256: `21d15d2e5fa78a69fdd9cee9290da6731c37c94d3b3125e0989999ec7a79a567`
