@@ -9,3 +9,5 @@ captures/
 .cxx/
 app/src/main/assets/_test/
 tools/preview/
+__pycache__/
+*.pyc
