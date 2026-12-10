@@ -1,0 +1,55 @@
+name: Auto Meme Sync
+
+on:
+  schedule:
+    - cron: '15 */2 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: '실제 DB에 쓰지 않고 수집 · 필터 · 썸네일 검증만'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: auto-meme-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: collect-and-sync
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Self test (no network)
+        run: python3 tools/test_auto_collect.py
+
+      - name: Collect memes
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -o pipefail
+          FLAG=""
+          if [ "$DRY_RUN" = "true" ]; then FLAG="--dry-run"; fi
+          python3 tools/auto_collect_memes.py $FLAG | tee collect.log
+
+      - name: Step summary
+        if: always()
+        run: |
+          {
+            echo "### 밈패스 자동 수집 결과"
+            echo '```'
+            tail -n 40 collect.log 2>/dev/null || echo "no log"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
