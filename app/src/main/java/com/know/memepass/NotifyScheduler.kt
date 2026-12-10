@@ -14,6 +14,7 @@ import java.util.Calendar
 object NotifyScheduler {
 
     const val CHANNEL_ID = "memepass_daily"
+    const val NEW_MEME_CHANNEL_ID = "memepass_new_meme"
     const val ACTION_FIRE = "com.know.memepass.action.DAILY_NOTIFY"
     const val EXTRA_SLOT = "slot"
 
@@ -39,6 +40,23 @@ object NotifyScheduler {
     fun scheduleAll(ctx: Context) {
         ensureChannel(ctx)
         for (slot in SLOTS) schedule(ctx, slot)
+    }
+
+    /** 새 밈 알림 전용 채널 (2시간마다 백그라운드 확인) */
+    fun ensureNewMemeChannel(ctx: Context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            if (nm.getNotificationChannel(NEW_MEME_CHANNEL_ID) == null) {
+                val ch = NotificationChannel(
+                    NEW_MEME_CHANNEL_ID,
+                    ctx.getString(R.string.new_meme_channel_name),
+                    NotificationManager.IMPORTANCE_HIGH
+                )
+                ch.description = ctx.getString(R.string.new_meme_channel_desc)
+                ch.lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+                nm.createNotificationChannel(ch)
+            }
+        }
     }
 
     fun schedule(ctx: Context, slotMinutes: Int) {
@@ -148,4 +166,44 @@ object NotifyScheduler {
     }
 
     const val NOTIFICATION_ID = 8301900
+    const val NEW_MEME_NOTIFICATION_ID = 8302001
+
+    /** 백그라운드에서 1위가 바뀌었을 때 — "🔥 새 밈 떴다: {제목}" */
+    fun showNewMeme(ctx: Context, title: String, sub: String) {
+        if (!canPost(ctx)) return
+        ensureNewMemeChannel(ctx)
+        val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+        val open = Intent(ctx, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        var piFlags = PendingIntent.FLAG_UPDATE_CURRENT
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            piFlags = piFlags or PendingIntent.FLAG_IMMUTABLE
+        }
+        val contentPi = PendingIntent.getActivity(ctx, 1, open, piFlags)
+
+        val text = if (sub.isNotBlank()) sub else ctx.getString(R.string.new_meme_fallback)
+
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            android.app.Notification.Builder(ctx, NEW_MEME_CHANNEL_ID)
+        } else {
+            @Suppress("DEPRECATION")
+            android.app.Notification.Builder(ctx)
+        }
+        builder
+            .setSmallIcon(R.drawable.ic_notify)
+            .setContentTitle(ctx.getString(R.string.new_meme_title, title))
+            .setContentText(text)
+            .setStyle(android.app.Notification.BigTextStyle().bigText(text))
+            .setAutoCancel(true)
+            .setContentIntent(contentPi)
+            .setColor(0xFF4D6D.toInt())
+            .setShowWhen(true)
+
+        try {
+            nm.notify(NEW_MEME_NOTIFICATION_ID, builder.build())
+        } catch (_: Exception) {
+        }
+    }
 }

@@ -5,4 +5,8 @@
     <string name="notify_text">🔥 실시간 밈 1~10위가 업데이트됐어요! 지금 확인해 보세요</string>
     <string name="notify_channel_name">매일 밈 알림</string>
     <string name="notify_channel_desc">매일 08:30 · 19:00에 실시간 밈 순위를 알려드려요.</string>
+    <string name="new_meme_title">🔥 새 밈 떴다: %1$s</string>
+    <string name="new_meme_fallback">밈패스에서 새 밈을 확인해 보세요</string>
+    <string name="new_meme_channel_name">새 밈 알림</string>
+    <string name="new_meme_channel_desc">2시간마다 새 밈이 올라오면 바로 알려드려요.</string>
 </resources>

@@ -99,6 +99,8 @@ class MainActivity : Activity() {
 
         NotifyScheduler.ensureChannel(this)
         NotifyScheduler.scheduleAll(this)
+        // 2시간마다 새 밈을 확인하는 백그라운드 작업 (이미 있으면 그대로)
+        MemeCheckScheduler.ensure(this)
         askNotificationPermission()
     }
 

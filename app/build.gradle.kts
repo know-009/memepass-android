@@ -11,8 +11,8 @@ android {
         applicationId = "com.know.memepass"
         minSdk = 24
         targetSdk = 34
-        versionCode = 4
-        versionName = "1.0.3"
+        versionCode = 5
+        versionName = "1.0.4"
     }
 
     buildTypes {
@@ -37,4 +37,6 @@ android {
 }
 
 dependencies {
+    // 2시간마다 백그라운드에서 새 밈을 확인하는 주기 작업
+    implementation("androidx.work:work-runtime-ktx:2.9.1")
 }
