@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.View
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
@@ -59,7 +60,8 @@ class MainActivity : Activity() {
         s.builtInZoomControls = false
         s.mediaPlaybackRequiresUserGesture = true
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            s.isAlgorithmicDarkeningAllowed = true
+            // 페이지가 직접 테마를 그리므로(다크/화이트) 시스템의 자동 어둡게 하기는 끈다
+            s.isAlgorithmicDarkeningAllowed = false
         }
         @Suppress("DEPRECATION")
         run {
@@ -72,6 +74,9 @@ class MainActivity : Activity() {
         }
 
         webView.addJavascriptInterface(LiveBridge(), "AndroidLive")
+        // 설정 창에서 고른 테마에 맞춰 상태바 색을 바꾼다
+        webView.addJavascriptInterface(ThemeBridge(), "AndroidTheme")
+        applySystemBars(isLightThemeSaved())
 
         webView.webViewClient = object : WebViewClient() {
             // 외부 링크(유튜브·인스타·틱톡)는 확인창 없이 즉시 외부 앱/브라우저로
@@ -182,6 +187,57 @@ class MainActivity : Activity() {
         }
     }
 
+    /**
+     * 화면 테마(다크 / 화이트) 브리지.
+     * 페이지가 설정 창에서 테마를 고를 때
+     * window.AndroidTheme.setTheme('light' | 'dark') 로 부른다.
+     */
+    inner class ThemeBridge {
+        @JavascriptInterface
+        fun setTheme(name: String) {
+            val light = name == "light"
+            try {
+                getSharedPreferences(PREF, MODE_PRIVATE).edit()
+                    .putString(KEY_THEME, if (light) "light" else "dark").apply()
+            } catch (_: Exception) {
+            }
+            ui.post { applySystemBars(light) }
+        }
+    }
+
+    private fun isLightThemeSaved(): Boolean {
+        return try {
+            getSharedPreferences(PREF, MODE_PRIVATE).getString(KEY_THEME, "dark") == "light"
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /** 상태바·내비게이션바·웹뷰 배경을 현재 테마 색으로 맞춘다. */
+    @Suppress("DEPRECATION")
+    private fun applySystemBars(light: Boolean) {
+        val color = Color.parseColor(if (light) "#F4F5F7" else "#12101A")
+        try {
+            window.statusBarColor = color
+            window.navigationBarColor = color
+        } catch (_: Exception) {
+        }
+        try {
+            webView.setBackgroundColor(color)
+        } catch (_: Exception) {
+        }
+        var flags = window.decorView.systemUiVisibility
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            flags = if (light) flags or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+            else flags and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            flags = if (light) flags or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+            else flags and View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR.inv()
+        }
+        window.decorView.systemUiVisibility = flags
+    }
+
     /** Firebase RTDB GET 을 대신 수행해 페이지로 돌려준다. */
     inner class LiveBridge {
         @JavascriptInterface
@@ -233,5 +289,7 @@ class MainActivity : Activity() {
 
     companion object {
         private const val REQ_NOTIFICATIONS = 101
+        private const val PREF = "memepass"
+        private const val KEY_THEME = "theme"
     }
 }

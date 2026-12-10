@@ -10,6 +10,7 @@
 | 화면 100% 그대로 | `app/src/main/assets/index.html` + `img_01.jpg`~`img_10.jpg` (미니앱 빌드 결과 그대로) |
 | 실시간 데이터 | 실행할 때마다 Firebase RTDB `/memepass/data.json` 을 받아 밈·신조어·주간 순위를 다시 그림 |
 | 실시간 사진 | 데이터의 `imgUrl`(또는 `https://` 인 `img`)로 새 밈 썸네일을 원격에서 바로 표시, 실패 시 번들 이미지로 폴백 |
+| 설정 창 | 전체보기 헤더의 ⚙️ 설정 — 다크/화이트 테마 전환(고른 테마는 기기에 저장), 매일 알림·버전 안내 |
 | 기본 데이터 | 네트워크가 없거나 실패하면 앱에 들어 있는 데이터 그대로 (직전 수신본은 localStorage 캐시) |
 | 외부 링크 | 유튜브·인스타·틱톡 링크는 확인창 없이 즉시 외부 앱/브라우저로 (`shouldOverrideUrlLoading` → `Intent.ACTION_VIEW`) |
 | 매일 알림 | 08:30 · 19:00 "🔥 실시간 밈 1~10위가 업데이트됐어요! 지금 확인해 보세요" (AlarmManager + NotificationChannel, 부팅 후 재등록) |
@@ -35,6 +36,12 @@ curl -X PUT -H 'Content-Type: application/json; charset=utf-8' \
 > 앱에 번들된 `img_01.jpg`~`img_10.jpg` 로 자동 폴백합니다(오프라인에서도 화면이 깨지지 않음).
 > 새 밈 사진은 `live/images/` 에 올리고 그 주소를 `imgUrl` 로 쓰면 됩니다 — 자세한 방법은 [`live/README.md`](live/README.md).
 > 피클 미니앱은 외부 이미지를 불러오지 못하므로 늘 로컬 `img` 를 씁니다(`imgUrl` 이 있어도 무시).
+
+## 화면 테마 (다크 / 화이트)
+
+전체보기 헤더의 **⚙️ 설정** → **화면 테마**에서 `🌙 다크 모드` / `☀️ 화이트 모드` 를 고릅니다.
+고른 테마는 `localStorage` (`memepass_theme`)에 저장되고, 앱에서는 같은 값이 `SharedPreferences`(`memepass/theme`)에도 남아
+다음에 앱을 열 때 상태바 색까지 바로 맞춰집니다(`AndroidTheme.setTheme` 브리지).
 
 ## 알림 설정 위치
 
